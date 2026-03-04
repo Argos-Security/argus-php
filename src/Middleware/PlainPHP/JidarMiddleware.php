@@ -1,0 +1,170 @@
+<?php
+
+namespace Jidar\Middleware\PlainPHP;
+
+use Jidar\Client\JidarClient;
+use Jidar\Errors\JidarCircuitOpenError;
+
+class JidarMiddleware
+{
+    private JidarClient $client;
+    private array $config;
+
+    public function __construct(JidarClient $client, array $config = [])
+    {
+        $this->client = $client;
+        $this->config = array_merge([
+            'mode' => 'sync',
+            'exclude_paths' => ['/health', '/api/health'],
+            'include_headers' => true,
+            'identity_header' => 'x-user-id',
+            'blocklist_check' => true,
+        ], $config);
+    }
+
+    public function run(callable $next): void
+    {
+        $request = $this->getCurrentRequest();
+
+        if ($this->shouldSkip($request)) {
+            $next();
+            return;
+        }
+
+        $ip = $this->getClientIp($request);
+
+        if ($this->config['blocklist_check'] && $this->client->isBlocked($ip)) {
+            $this->blockedResponse('IP blocked');
+            return;
+        }
+
+        $payload = $this->buildPayload($request);
+        $metadata = $this->buildMetadata($request);
+
+        if ($this->config['mode'] === 'async') {
+            $this->client->queueEvent($payload, $metadata);
+            $next();
+            return;
+        }
+
+        try {
+            $event = $this->client->ingest($payload, $metadata);
+            $decision = $this->client->getDecision($event->id);
+
+            $this->setVerdictHeaders($decision);
+
+            if ($decision->isBlocked()) {
+                $this->blockedResponse($decision->reason);
+                return;
+            }
+
+            $next();
+        } catch (JidarCircuitOpenError $e) {
+            $next();
+        }
+    }
+
+    private function getCurrentRequest(): array
+    {
+        return [
+            'method' => $_SERVER['REQUEST_METHOD'] ?? 'GET',
+            'path' => parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH),
+            'url' => ($_SERVER['REQUEST_SCHEME'] ?? 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? '') . ($_SERVER['REQUEST_URI'] ?? '/'),
+            'ip' => $this->getClientIpFromServer(),
+            'user_agent' => $_SERVER['HTTP_USER_AGENT'] ?? '',
+            'body' => $_POST,
+            'headers' => getallheaders() ?: [],
+        ];
+    }
+
+    private function getClientIp(array $request): string
+    {
+        return $request['ip'];
+    }
+
+    private function getClientIpFromServer(): string
+    {
+        $ipKeys = [
+            'HTTP_CF_CONNECTING_IP',
+            'HTTP_X_FORWARDED_FOR',
+            'HTTP_X_REAL_IP',
+            'HTTP_CLIENT_IP',
+            'REMOTE_ADDR',
+        ];
+
+        foreach ($ipKeys as $key) {
+            if (!empty($_SERVER[$key])) {
+                $ip = $_SERVER[$key];
+                if (strpos($ip, ',') !== false) {
+                    $ip = trim(explode(',', $ip)[0]);
+                }
+                if (filter_var($ip, FILTER_VALIDATE_IP)) {
+                    return $ip;
+                }
+            }
+        }
+
+        return '0.0.0.0';
+    }
+
+    private function shouldSkip(array $request): bool
+    {
+        $path = $request['path'];
+        foreach ($this->config['exclude_paths'] as $excluded) {
+            if (fnmatch($excluded, $path)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private function buildPayload(array $request): array
+    {
+        $body = $request['body'];
+        unset($body['password'], $body['token'], $body['secret']);
+
+        return [
+            'method' => $request['method'],
+            'path' => $request['path'],
+            'url' => $request['url'],
+            'ip' => $request['ip'],
+            'user_agent' => $request['user_agent'],
+            'body' => (object) $body,
+        ];
+    }
+
+    private function buildMetadata(array $request): array
+    {
+        $metadata = [];
+
+        if ($this->config['include_headers']) {
+            $metadata['headers'] = $request['headers'];
+        }
+
+        $identityHeader = $this->config['identity_header'];
+        if (!empty($request['headers'][$identityHeader])) {
+            $metadata['identity_id'] = $request['headers'][$identityHeader];
+        }
+
+        return $metadata;
+    }
+
+    private function setVerdictHeaders($decision): void
+    {
+        header('X-Jidar-Verdict: ' . $decision->verdict);
+        if ($decision->reason) {
+            header('X-Jidar-Reason: ' . $decision->reason);
+        }
+    }
+
+    private function blockedResponse(?string $reason): void
+    {
+        http_response_code(403);
+        header('Content-Type: application/json');
+        echo json_encode([
+            'error' => 'Access denied',
+            'reason' => $reason,
+        ]);
+        exit;
+    }
+}

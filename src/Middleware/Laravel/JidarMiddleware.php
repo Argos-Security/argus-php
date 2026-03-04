@@ -1,0 +1,128 @@
+<?php
+
+namespace Jidar\Middleware\Laravel;
+
+use Closure;
+use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Jidar\Client\JidarClient;
+use Jidar\Errors\JidarCircuitOpenError;
+use Illuminate\Support\Facades\Log;
+
+class JidarMiddleware
+{
+    private array $config;
+
+    public function __construct(array $config = [])
+    {
+        $this->config = array_merge([
+            'mode' => 'sync',
+            'exclude_paths' => ['/health', '/api/health'],
+            'include_headers' => true,
+            'identity_header' => 'x-user-id',
+            'blocklist_check' => true,
+        ], $config);
+    }
+
+    public function handle(Request $request, Closure $next): Response
+    {
+        $client = app(JidarClient::class);
+        
+        file_put_contents('/tmp/jidar_debug.log', date('Y-m-d H:i:s') . ' - Middleware handle called for ' . $request->path() . PHP_EOL, FILE_APPEND);
+        
+        if ($this->shouldSkip($request)) {
+            return $next($request);
+        }
+
+        $ip = $request->ip();
+
+        if ($this->config['blocklist_check'] && $client->isBlocked($ip)) {
+            return $this->blockedResponse('IP blocked');
+        }
+
+        $payload = $this->buildPayload($request);
+        $metadata = $this->buildMetadata($request);
+
+        file_put_contents('/tmp/jidar_debug.log', date('Y-m-d H:i:s') . ' - Payload: ' . json_encode($payload) . PHP_EOL, FILE_APPEND);
+        file_put_contents('/tmp/jidar_debug.log', date('Y-m-d H:i:s') . ' - Metadata: ' . json_encode($metadata) . PHP_EOL, FILE_APPEND);
+
+        if ($this->config['mode'] === 'async') {
+            $client->queueEvent($payload, $metadata);
+            return $next($request);
+        }
+
+        try {
+            $event = $client->ingest($payload, $metadata);
+            $decision = $client->getDecision($event->id);
+
+            $response = $next($request);
+
+            $response->headers->set('X-Jidar-Verdict', $decision->verdict);
+            if ($decision->reason) {
+                $response->headers->set('X-Jidar-Reason', $decision->reason);
+            }
+
+            if ($decision->isBlocked()) {
+                return $this->blockedResponse($decision->reason);
+            }
+
+            return $response;
+        } catch (JidarCircuitOpenError $e) {
+            return $next($request);
+        } catch (\Exception $e) {
+            file_put_contents('/tmp/jidar_error.log', date('Y-m-d H:i:s') . ' - Error: ' . $e->getMessage() . PHP_EOL, FILE_APPEND);
+            return $next($request);
+        }
+    }
+
+    private function shouldSkip(Request $request): bool
+    {
+        $path = $request->path();
+        foreach ($this->config['exclude_paths'] as $excluded) {
+            if (fnmatch($excluded, $path)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private function buildPayload(Request $request): array
+    {
+        return [
+            'method' => $request->method(),
+            'path' => $request->path(),
+            'url' => $request->fullUrl(),
+            'ip' => $request->ip(),
+            'user_agent' => $request->userAgent(),
+            'body' => (object) $request->except(['password', 'token', 'secret']),
+        ];
+    }
+
+    private function buildMetadata(Request $request): array
+    {
+        $metadata = [];
+
+        if ($this->config['include_headers']) {
+            $metadata['headers'] = (object) $request->headers->all();
+        }
+
+        $identityHeader = $this->config['identity_header'];
+        if ($request->hasHeader($identityHeader)) {
+            $metadata['identity_id'] = $request->header($identityHeader);
+        }
+
+        if ($request->user()) {
+            $metadata['identity_id'] = $request->user()->id;
+        }
+
+        return $metadata;
+    }
+
+    private function blockedResponse(?string $reason): Response
+    {
+        return response()->json([
+            'error' => 'Access denied',
+            'reason' => $reason,
+        ], 403);
+    }
+}
