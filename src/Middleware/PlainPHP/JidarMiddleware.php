@@ -32,10 +32,22 @@ class JidarMiddleware
         }
 
         $ip = $this->getClientIp($request);
+        $userId = $this->getUserId($request);
 
-        if ($this->config['blocklist_check'] && $this->client->isBlocked($ip)) {
-            $this->blockedResponse('IP blocked');
-            return;
+        if ($this->config['blocklist_check']) {
+            if ($userId !== null && $userId !== '') {
+                $status = $this->client->checkAccess($ip, $userId);
+                if ($status['blocked']) {
+                    $this->blockedResponse($status['block_reason']);
+                    return;
+                }
+            } else {
+                $ipResult = $this->client->isBlocked($ip);
+                if ($ipResult['blocked']) {
+                    $this->blockedResponse($ipResult['reason']);
+                    return;
+                }
+            }
         }
 
         $payload = $this->buildPayload($request);
@@ -80,6 +92,24 @@ class JidarMiddleware
     private function getClientIp(array $request): string
     {
         return $request['ip'];
+    }
+
+    private function getUserId(array $request): ?string
+    {
+        $identityHeader = $this->config['identity_header'];
+        $headers = $request['headers'] ?? [];
+        
+        if (!empty($headers[$identityHeader])) {
+            return $headers[$identityHeader];
+        }
+        
+        foreach (['x-user-id', 'x-auth-user-id', 'remote-user'] as $header) {
+            if (!empty($headers[$header])) {
+                return $headers[$header];
+            }
+        }
+        
+        return null;
     }
 
     private function getClientIpFromServer(): string

@@ -35,9 +35,20 @@ class JidarMiddleware
         }
 
         $ip = $request->ip();
+        $userId = $this->getUserId($request);
 
-        if ($this->config['blocklist_check'] && $client->isBlocked($ip)) {
-            return $this->blockedResponse('IP blocked');
+        if ($this->config['blocklist_check']) {
+            if ($userId !== null && $userId !== '') {
+                $status = $client->checkAccess($ip, $userId);
+                if ($status['blocked']) {
+                    return $this->blockedResponse($status['block_reason']);
+                }
+            } else {
+                $ipResult = $client->isBlocked($ip);
+                if ($ipResult['blocked']) {
+                    return $this->blockedResponse($ipResult['reason']);
+                }
+            }
         }
 
         $payload = $this->buildPayload($request);
@@ -73,6 +84,29 @@ class JidarMiddleware
             file_put_contents('/tmp/jidar_error.log', date('Y-m-d H:i:s') . ' - Error: ' . $e->getMessage() . PHP_EOL, FILE_APPEND);
             return $next($request);
         }
+    }
+
+    private function getUserId(Request $request): ?string
+    {
+        $identityHeader = $this->config['identity_header'];
+        
+        if ($request->hasHeader($identityHeader)) {
+            return $request->header($identityHeader);
+        }
+        
+        if ($request->hasHeader('x-user-id')) {
+            return $request->header('x-user-id');
+        }
+        
+        if ($request->hasHeader('x-auth-user-id')) {
+            return $request->header('x-auth-user-id');
+        }
+        
+        if ($request->user()) {
+            return (string) $request->user()->id;
+        }
+        
+        return null;
     }
 
     private function shouldSkip(Request $request): bool

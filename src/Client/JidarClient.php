@@ -106,22 +106,86 @@ class JidarClient
         return $events;
     }
 
-    public function isBlocked(string $ip): bool
+    public function isBlocked(string $ip): array
     {
         if ($this->isCircuitOpen()) {
-            return false;
+            return ['blocked' => false, 'ip' => $ip, 'reason' => ''];
         }
 
-        $url = $this->config->baseUrl . '/api/v1/admin/blocklist/check?ip=' . urlencode($ip);
+        $url = $this->config->baseUrl . '/api/v1/admin/blocklist/ip/check?ip=' . urlencode($ip);
 
         try {
             $response = $this->makeRequest('GET', $url);
             $this->recordSuccess();
-            return $response['blocked'] ?? false;
+            return [
+                'blocked' => $response['blocked'] ?? false,
+                'ip' => $ip,
+                'reason' => $response['reason'] ?? ''
+            ];
         } catch (JidarError $e) {
             $this->recordFailure();
-            return false;
+            return ['blocked' => false, 'ip' => $ip, 'reason' => ''];
         }
+    }
+
+    public function isUserBlocked(string $userId): array
+    {
+        if ($this->isCircuitOpen()) {
+            return ['blocked' => false, 'user_id' => $userId, 'reason' => ''];
+        }
+
+        $url = $this->config->baseUrl . '/api/v1/admin/blocklist/user/check?user_id=' . urlencode($userId);
+
+        try {
+            $response = $this->makeRequest('GET', $url);
+            $this->recordSuccess();
+            return [
+                'blocked' => $response['blocked'] ?? false,
+                'user_id' => $userId,
+                'reason' => $response['reason'] ?? ''
+            ];
+        } catch (JidarError $e) {
+            $this->recordFailure();
+            return ['blocked' => false, 'user_id' => $userId, 'reason' => ''];
+        }
+    }
+
+    public function checkAccess(?string $ip = null, ?string $userId = null): array
+    {
+        $status = [
+            'ip_blocked' => false,
+            'ip_reason' => '',
+            'user_blocked' => false,
+            'user_reason' => '',
+            'blocked' => false,
+            'block_reason' => ''
+        ];
+
+        if ($ip !== null && $ip !== '') {
+            $ipResult = $this->isBlocked($ip);
+            if ($ipResult['blocked']) {
+                $status['ip_blocked'] = true;
+                $status['ip_reason'] = $ipResult['reason'];
+                $status['blocked'] = true;
+                $status['block_reason'] = $ipResult['reason'];
+            }
+        }
+
+        if ($userId !== null && $userId !== '') {
+            $userResult = $this->isUserBlocked($userId);
+            if ($userResult['blocked']) {
+                $status['user_blocked'] = true;
+                $status['user_reason'] = $userResult['reason'];
+                $status['blocked'] = true;
+                if ($status['block_reason'] === '') {
+                    $status['block_reason'] = $userResult['reason'];
+                } else {
+                    $status['block_reason'] .= '; ' . $userResult['reason'];
+                }
+            }
+        }
+
+        return $status;
     }
 
     public function healthCheck(): bool
