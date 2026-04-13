@@ -61,12 +61,16 @@ class JidarMiddleware
 
         try {
             $event = $this->client->ingest($payload, $metadata);
-            $decision = $this->client->getDecision($event->id);
+            
+            // Use signal from ingest response directly
+            $signal = $event->signal ?? 'ALLOW';
+            $verdict = strtoupper($signal) === 'BLOCK' ? 'block' : 'allow';
+            $reason = $event->anomalyScore !== null ? 'anomaly_score=' . $event->anomalyScore : 'ingest_response';
 
-            $this->setVerdictHeaders($decision);
+            $this->setVerdictHeaders($verdict, $reason);
 
-            if ($decision->isBlocked()) {
-                $this->blockedResponse($decision->reason);
+            if ($verdict === 'block') {
+                $this->blockedResponse($reason);
                 return;
             }
 
@@ -179,11 +183,11 @@ class JidarMiddleware
         return $metadata;
     }
 
-    private function setVerdictHeaders($decision): void
+    private function setVerdictHeaders(string $verdict, string $reason = ''): void
     {
-        header('X-Jidar-Verdict: ' . $decision->verdict);
-        if ($decision->reason) {
-            header('X-Jidar-Reason: ' . $decision->reason);
+        header('X-Jidar-Verdict: ' . $verdict);
+        if ($reason) {
+            header('X-Jidar-Reason: ' . $reason);
         }
     }
 

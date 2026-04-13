@@ -64,17 +64,19 @@ class JidarMiddleware
 
         try {
             $event = $client->ingest($payload, $metadata);
-            $decision = $client->getDecision($event->id);
+            
+            // Use signal from ingest response directly
+            $signal = $event->signal ?? 'ALLOW';
+            $verdict = strtoupper($signal) === 'BLOCK' ? 'block' : 'allow';
+            $reason = $event->anomalyScore !== null ? 'anomaly_score=' . $event->anomalyScore : 'ingest_response';
 
             $response = $next($request);
 
-            $response->headers->set('X-Jidar-Verdict', $decision->verdict);
-            if ($decision->reason) {
-                $response->headers->set('X-Jidar-Reason', $decision->reason);
-            }
+            $response->headers->set('X-Jidar-Verdict', $verdict);
+            $response->headers->set('X-Jidar-Reason', $reason);
 
-            if ($decision->isBlocked()) {
-                return $this->blockedResponse($decision->reason);
+            if ($verdict === 'block') {
+                return $this->blockedResponse($reason);
             }
 
             return $response;

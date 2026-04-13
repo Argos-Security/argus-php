@@ -12,6 +12,8 @@ class Event
     public ?string $time;
     public array $payload;
     public ?Decision $decision;
+    public ?string $signal;
+    public ?float $anomalyScore;
 
     public function __construct(
         string $id,
@@ -19,7 +21,9 @@ class Event
         ?string $environmentId = null,
         ?string $time = null,
         array $payload = [],
-        ?Decision $decision = null
+        ?Decision $decision = null,
+        ?string $signal = null,
+        ?float $anomalyScore = null
     ) {
         $this->id = $id;
         $this->sessionId = $sessionId;
@@ -27,6 +31,8 @@ class Event
         $this->time = $time;
         $this->payload = $payload;
         $this->decision = $decision;
+        $this->signal = $signal;
+        $this->anomalyScore = $anomalyScore;
     }
 
     public static function fromArray(array $data): self
@@ -37,12 +43,14 @@ class Event
         }
 
         return new self(
-            id: $data['id'] ?? '',
+            id: $data['event_id'] ?? $data['id'] ?? '',
             sessionId: $data['session_id'] ?? null,
             environmentId: $data['environment_id'] ?? null,
             time: $data['time'] ?? null,
             payload: $data['payload'] ?? [],
-            decision: $decision
+            decision: $decision,
+            signal: $data['verdict'] ?? $data['signal'] ?? null,
+            anomalyScore: isset($data['anomaly_score']) ? (float) $data['anomaly_score'] : null
         );
     }
 
