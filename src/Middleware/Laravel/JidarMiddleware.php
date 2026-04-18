@@ -34,7 +34,13 @@ class JidarMiddleware
             return $next($request);
         }
 
-        $ip = $request->ip();
+        $directIp = $request->server('REMOTE_ADDR') ?: $request->ip();
+        $ip = \Jidar\Client\IpUtils::extractClientIp(
+            $directIp,
+            $request->header('X-Forwarded-For'),
+            $request->header('X-Real-IP'),
+            $client->getConfig()->trustedProxies ?? []
+        );
         $userId = $this->getUserId($request);
 
         if ($this->config['blocklist_check']) {

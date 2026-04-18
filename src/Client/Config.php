@@ -15,6 +15,7 @@ class Config
     public int $circuitBreakerTimeout;
     public int $maxQueueSize;
     public bool $debug;
+    public array $trustedProxies;
 
     public function __construct(
         string $apiKey,
@@ -27,7 +28,8 @@ class Config
         int $circuitBreakerThreshold = 5,
         int $circuitBreakerTimeout = 60,
         int $maxQueueSize = 1000,
-        bool $debug = false
+        bool $debug = false,
+        array $trustedProxies = []
     ) {
         $this->apiKey = $apiKey;
         $this->environmentId = $environmentId;
@@ -40,5 +42,6 @@ class Config
         $this->circuitBreakerTimeout = $circuitBreakerTimeout;
         $this->maxQueueSize = $maxQueueSize;
         $this->debug = $debug;
+        $this->trustedProxies = $trustedProxies;
     }
 }
