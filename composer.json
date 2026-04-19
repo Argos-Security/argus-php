@@ -1,11 +1,11 @@
 {
-    "name": "jidar/jidar-php",
-    "description": "Jidar PHP SDK",
+    "name": "argus-sdk/argus-php",
+    "description": "Argus PHP SDK",
     "type": "library",
     "license": "MIT",
     "autoload": {
         "psr-4": {
-            "Jidar\\": "src/"
+            "Argus\\": "src/"
         }
     },
     "require": {
@@ -23,7 +23,7 @@
     "extra": {
         "laravel": {
             "providers": [
-                "Jidar\\Middleware\\Laravel\\JidarServiceProvider"
+                "Argus\\Middleware\\Laravel\\ArgusServiceProvider"
             ]
         }
     }

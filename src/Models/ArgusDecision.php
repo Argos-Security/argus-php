@@ -1,8 +1,8 @@
 <?php
 
-namespace Jidar\Models;
+namespace Argus\Models;
 
-class Decision
+class ArgusDecision
 {
     public string $verdict;
     public ?string $reason;

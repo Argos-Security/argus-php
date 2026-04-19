@@ -1,8 +1,8 @@
 <?php
 
-namespace Jidar\Errors;
+namespace Argus\Errors;
 
-class JidarRateLimitError extends JidarError
+class ArgusRateLimitError extends JidarError
 {
     public ?int $retryAfter;
 

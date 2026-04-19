@@ -1,15 +1,15 @@
 <?php
 
-namespace Jidar\Middleware\Laravel;
+namespace Argus\Middleware\Laravel;
 
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Jidar\Client\JidarClient;
-use Jidar\Errors\JidarCircuitOpenError;
+use Argus\Client\ArgusClient;
+use Argus\Errors\ArgusCircuitOpenError;
 use Illuminate\Support\Facades\Log;
 
-class JidarMiddleware
+class ArgusMiddleware
 {
     private array $config;
 

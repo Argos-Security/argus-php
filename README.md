@@ -1,6 +1,6 @@
-# Jidar Security SDK - PHP
+# Argus Security SDK - PHP
 
-A production-grade PHP SDK for integrating Jidar security services into your application.
+A production-grade PHP SDK for integrating Argus security services into your application.
 
 ## Features
 
@@ -13,7 +13,7 @@ A production-grade PHP SDK for integrating Jidar security services into your app
 ## Installation
 
 ```bash
-composer require jidar/jidar-php
+composer require argus-sdk/argus-php
 ```
 
 ## Quick Start
@@ -21,17 +21,16 @@ composer require jidar/jidar-php
 ### Manual Integration
 
 ```php
-use Jidar\Client\JidarClient;
-use Jidar\Client\Config;
+use Argus\Client\ArgusClient;
+use Argus\Client\ArgusConfig;
 
 // Initialize config
-$config = new Config(
-    apiKey: 'jidar_env_your_api_key',
-    baseUrl: 'http://localhost:7656' // or your production URL
+$config = new ArgusConfig(
+    apiKey: 'your-api-key',
 );
 
 // Initialize client
-$client = new JidarClient($config);
+$client = new ArgusClient($config);
 
 // Ingest an event
 $event = $client->ingest([
@@ -58,85 +57,84 @@ if ($decision->verdict === 'block') {
 Register the middleware in `app/Http/Kernel.php` or your routes:
 
 ```php
-// In a controller or route
-use Jidar\Middleware\Laravel\JidarMiddleware;
+// In app/Http/Kernel.php
+protected $middleware = [
+    // ...
+    \Argus\Middleware\Laravel\ArgusMiddleware::class,
+];
+```
 
-Route::middleware([JidarMiddleware::class . ':async'])->group(function () {
-    Route::get('/protected', function (Request $request) {
-        $decision = $request->attributes->get('jidar_decision');
-        return response()->json(['verdict' => $decision?->verdict]);
-    });
-});
+Or register the service provider:
+
+```php
+// In config/app.php
+'providers' => [
+    // ...
+    \Argus\Middleware\Laravel\ArgusServiceProvider::class,
+],
+```
+
+Then configure in `config/argus.php`:
+
+```php
+return [
+    'api_key' => env('ARGUS_API_KEY'),
+    'mode' => env('ARGUS_MODE', 'async'),
+    'exclude_paths' => ['/health', '/api/health'],
+];
 ```
 
 ### Plain PHP
 
 ```php
-use Jidar\Client\JidarClient;
-use Jidar\Client\Config;
-use Jidar\Middleware\PlainPHP\JidarMiddleware;
+use Argus\Client\ArgusClient;
+use Argus\Client\ArgusConfig;
+use Argus\Middleware\PlainPHP\ArgusMiddleware;
 
-$config = new Config(apiKey: 'jidar_env_...');
-$client = new JidarClient($config);
-$middleware = new JidarMiddleware($client);
+$config = new ArgusConfig('your-api-key');
+$client = new ArgusClient($config);
 
-// Wrap your application logic
-$middleware->handle($_SERVER, function($request) {
-    // Your app logic here
-    echo "Handling request...";
-}, ['mode' => 'async']);
+$middleware = new ArgusMiddleware($client, [
+    'mode' => 'async',
+    'exclude_paths' => ['/health'],
+]);
+
+// Apply to request
+$middleware->handle($_SERVER['REQUEST_URI'], function($uri) {
+    // Your route handling
+});
 ```
 
 ## Configuration Options
 
-The `Config` class accepts the following parameters:
-
-| Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
-| `apiKey` | string | (required) | Your Jidar API Key |
-| `baseUrl` | string | `http://localhost:7656` | Jidar API base URL |
-| `timeout` | int | `30` | Request timeout in seconds |
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `apiKey` | string | (required) | Your Argus API Key |
+| `timeout` | int | `30000` | Request timeout in ms |
 | `maxRetries` | int | `3` | Maximum retry attempts |
 | `circuitBreakerThreshold` | int | `5` | Failures before circuit opens |
-| `circuitBreakerTimeout` | int | `60` | Seconds before circuit resets |
-| `maxQueueSize` | int | `1000` | Event queue size for async mode |
+| `circuitBreakerTimeout` | int | `60000` | Circuit reset timeout in ms |
+| `debug` | bool | `false` | Enable debug logging |
 
 ## Error Handling
 
 ```php
-use Jidar\Errors\JidarError;
-use Jidar\Errors\JidarAuthenticationError;
-use Jidar\Errors\JidarRateLimitError;
-use Jidar\Errors\JidarCircuitOpenError;
+use Argus\Errors\ArgusError;
+use Argus\Errors\ArgusAuthenticationError;
+use Argus\Errors\ArgusRateLimitError;
+use Argus\Errors\ArgusCircuitOpenError;
 
 try {
     $event = $client->ingest([...]);
-} catch (JidarAuthenticationError $e) {
-    echo "Invalid API key: " . $e->getMessage();
-} catch (JidarRateLimitError $e) {
+} catch (ArgusAuthenticationError $e) {
+    echo "Invalid API key";
+} catch (ArgusRateLimitError $e) {
     echo "Rate limited, retry after " . $e->retryAfter . "s";
-} catch (JidarCircuitOpenError $e) {
-    echo "Service unavailable (circuit open)";
-} catch (JidarError $e) {
+} catch (ArgusCircuitOpenError $e) {
+    echo "Service unavailable";
+} catch (ArgusError $e) {
     echo "Error: " . $e->getMessage();
 }
-```
-
-## Production Considerations
-
-### High Throughput
-
-Use the event queue for non-blocking event ingestion:
-
-```php
-// Queue events (non-blocking)
-$client->queueEvent([
-    'event_type' => 'page_view',
-    'path' => '/home',
-]);
-
-// Flush the queue at the end of the request
-$client->flushQueue();
 ```
 
 ## License

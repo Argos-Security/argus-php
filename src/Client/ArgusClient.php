@@ -1,15 +1,15 @@
 <?php
 
-namespace Jidar\Client;
+namespace Argus\Client;
 
-use Jidar\Models\Event;
-use Jidar\Models\Decision;
-use Jidar\Errors\JidarError;
-use Jidar\Errors\JidarAuthenticationError;
-use Jidar\Errors\JidarRateLimitError;
-use Jidar\Errors\JidarCircuitOpenError;
+use Argus\Models\Event;
+use Argus\Models\Decision;
+use Argus\Errors\ArgusError;
+use Argus\Errors\ArgusAuthenticationError;
+use Argus\Errors\ArgusRateLimitError;
+use Argus\Errors\ArgusCircuitOpenError;
 
-class JidarClient
+class ArgusClient
 {
     private Config $config;
     private array $eventQueue = [];
@@ -25,7 +25,7 @@ class JidarClient
     public function ingest(array $payload, ?array $metadata = null): Event
     {
         if ($this->isCircuitOpen()) {
-            throw new JidarCircuitOpenError();
+            throw new ArgusCircuitOpenError();
         }
 
         $url = $this->config->baseUrl . '/api/v1/ingest';
@@ -37,13 +37,26 @@ class JidarClient
         $response = $this->makeRequest('POST', $url, $data);
         $this->recordSuccess();
 
-        return Event::fromArray($response);
+        $event = Event::fromArray($response);
+
+        if ($this->config->autoBlockOnBlock && $event->decision !== null && $event->decision->verdict === 'BLOCK') {
+            $clientIp = $metadata['client_ip'] ?? $payload['client_ip'] ?? null;
+            if ($clientIp !== null && $this->config->environmentId !== null) {
+                $reason = 'Auto-blocked by Argus SDK: BLOCK verdict received';
+                if ($event->decision->reason !== '') {
+                    $reason .= ' - ' . $event->decision->reason;
+                }
+                $this->blockIP($clientIp, $this->config->environmentId, $reason);
+            }
+        }
+
+        return $event;
     }
 
     public function ingestBatch(array $payloads, ?array $metadata = null): array
     {
         if ($this->isCircuitOpen()) {
-            throw new JidarCircuitOpenError();
+            throw new ArgusCircuitOpenError();
         }
 
         $url = $this->config->baseUrl . '/api/v1/ingest/batch';
@@ -61,7 +74,7 @@ class JidarClient
     public function getDecision(string $eventId): Decision
     {
         if ($this->isCircuitOpen()) {
-            throw new JidarCircuitOpenError();
+            throw new ArgusCircuitOpenError();
         }
 
         $url = $this->config->baseUrl . '/api/v1/events/' . urlencode($eventId) . '/decision';
@@ -122,7 +135,7 @@ class JidarClient
                 'ip' => $ip,
                 'reason' => $response['reason'] ?? ''
             ];
-        } catch (JidarError $e) {
+        } catch (ArgusError $e) {
             $this->recordFailure();
             return ['blocked' => false, 'ip' => $ip, 'reason' => ''];
         }
@@ -144,7 +157,7 @@ class JidarClient
                 'user_id' => $userId,
                 'reason' => $response['reason'] ?? ''
             ];
-        } catch (JidarError $e) {
+        } catch (ArgusError $e) {
             $this->recordFailure();
             return ['blocked' => false, 'user_id' => $userId, 'reason' => ''];
         }
@@ -188,6 +201,55 @@ class JidarClient
         return $status;
     }
 
+    public function getBlocklist(): array
+    {
+        $url = $this->config->baseUrl . '/api/v1/admin/blocklist';
+        $response = $this->makeRequest('GET', $url);
+        $this->recordSuccess();
+        return $response;
+    }
+
+    public function blockIP(string $ip, string $environmentId, string $reason = ''): array
+    {
+        $url = $this->config->baseUrl . '/api/v1/admin/blocklist';
+        $data = [
+            'type' => 'ip',
+            'value' => $ip,
+            'environment_id' => $environmentId,
+        ];
+        if ($reason !== '') {
+            $data['reason'] = $reason;
+        }
+
+        $response = $this->makeRequest('POST', $url, $data);
+        $this->recordSuccess();
+        return $response;
+    }
+
+    public function blockUser(string $userId, string $environmentId, string $reason = ''): array
+    {
+        $url = $this->config->baseUrl . '/api/v1/admin/blocklist';
+        $data = [
+            'type' => 'user',
+            'value' => $userId,
+            'environment_id' => $environmentId,
+        ];
+        if ($reason !== '') {
+            $data['reason'] = $reason;
+        }
+
+        $response = $this->makeRequest('POST', $url, $data);
+        $this->recordSuccess();
+        return $response;
+    }
+
+    public function unblock(string $entryId): void
+    {
+        $url = $this->config->baseUrl . '/api/v1/admin/blocklist/' . urlencode($entryId);
+        $this->makeRequest('DELETE', $url);
+        $this->recordSuccess();
+    }
+
     public function healthCheck(): bool
     {
         $url = $this->config->baseUrl . '/health';
@@ -195,7 +257,7 @@ class JidarClient
         try {
             $this->makeRequest('GET', $url);
             return true;
-        } catch (JidarError $e) {
+        } catch (ArgusError $e) {
             return false;
         }
     }
@@ -211,7 +273,7 @@ class JidarClient
     {
         $headers = [
             'Content-Type: application/json',
-            'User-Agent: JidarPHP/1.0',
+            'User-Agent: ArgusPHP/1.0',
         ];
 
         if (!empty($this->config->apiKey)) {
@@ -242,7 +304,7 @@ class JidarClient
 
         if ($error) {
             $this->recordFailure();
-            throw new JidarError('cURL error: ' . $error);
+            throw new ArgusError('cURL error: ' . $error);
         }
 
         $responseData = json_decode($response, true) ?? [];
@@ -261,12 +323,12 @@ class JidarClient
         switch ($httpCode) {
             case 401:
             case 403:
-                throw new JidarAuthenticationError($data['error'] ?? 'Authentication failed');
+                throw new ArgusAuthenticationError($data['error'] ?? 'Authentication failed');
             case 429:
                 $retryAfter = isset($data['retry_after']) ? (int)$data['retry_after'] : null;
-                throw new JidarRateLimitError($data['error'] ?? 'Rate limit exceeded', $retryAfter);
+                throw new ArgusRateLimitError($data['error'] ?? 'Rate limit exceeded', $retryAfter);
             default:
-                throw new JidarError($data['error'] ?? 'Request failed with status ' . $httpCode);
+                throw new ArgusError($data['error'] ?? 'Request failed with status ' . $httpCode);
         }
     }
 

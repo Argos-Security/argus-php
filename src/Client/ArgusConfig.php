@@ -1,8 +1,8 @@
 <?php
 
-namespace Jidar\Client;
+namespace Argus\Client;
 
-class Config
+class ArgusConfig
 {
     public string $apiKey;
     public ?string $environmentId;
@@ -15,6 +15,8 @@ class Config
     public int $circuitBreakerTimeout;
     public int $maxQueueSize;
     public bool $debug;
+    public bool $autoBlockOnBlock;
+    public int $autoBlockTTL;
 
     public function __construct(
         string $apiKey,
@@ -27,7 +29,9 @@ class Config
         int $circuitBreakerThreshold = 5,
         int $circuitBreakerTimeout = 60,
         int $maxQueueSize = 1000,
-        bool $debug = false
+        bool $debug = false,
+        bool $autoBlockOnBlock = false,
+        int $autoBlockTTL = 3600
     ) {
         $this->apiKey = $apiKey;
         $this->environmentId = $environmentId;
@@ -40,5 +44,7 @@ class Config
         $this->circuitBreakerTimeout = $circuitBreakerTimeout;
         $this->maxQueueSize = $maxQueueSize;
         $this->debug = $debug;
+        $this->autoBlockOnBlock = $autoBlockOnBlock;
+        $this->autoBlockTTL = $autoBlockTTL;
     }
 }

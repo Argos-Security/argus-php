@@ -1,8 +1,8 @@
 <?php
 
-namespace Jidar\Errors;
+namespace Argus\Errors;
 
-class JidarAuthenticationError extends JidarError
+class ArgusAuthenticationError extends JidarError
 {
     public function __construct(string $message = 'Invalid API key')
     {

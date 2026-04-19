@@ -1,8 +1,8 @@
 <?php
 
-namespace Jidar\Errors;
+namespace Argus\Errors;
 
-class JidarCircuitOpenError extends JidarError
+class ArgusCircuitOpenError extends JidarError
 {
     public function __construct(string $message = 'Circuit breaker is open')
     {

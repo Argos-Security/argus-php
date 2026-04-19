@@ -1,10 +1,10 @@
 <?php
 
-namespace Jidar\Models;
+namespace Argus\Models;
 
-use Jidar\Models\Decision;
+use Argus\Models\Decision;
 
-class Event
+class ArgusEvent
 {
     public string $id;
     public ?string $sessionId;

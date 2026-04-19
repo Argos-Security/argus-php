@@ -1,13 +1,13 @@
 <?php
 
-namespace Jidar\Middleware\PlainPHP;
+namespace Argus\Middleware\PlainPHP;
 
-use Jidar\Client\JidarClient;
-use Jidar\Errors\JidarCircuitOpenError;
+use Argus\Client\ArgusClient;
+use Argus\Errors\ArgusCircuitOpenError;
 
-class JidarMiddleware
+class ArgusMiddleware
 {
-    private JidarClient $client;
+    private ArgusClient $client;
     private array $config;
 
     public function __construct(JidarClient $client, array $config = [])
