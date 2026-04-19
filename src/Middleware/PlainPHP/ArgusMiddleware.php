@@ -118,27 +118,16 @@ class ArgusMiddleware
 
     private function getClientIpFromServer(): string
     {
-        $ipKeys = [
-            'HTTP_CF_CONNECTING_IP',
-            'HTTP_X_FORWARDED_FOR',
-            'HTTP_X_REAL_IP',
-            'HTTP_CLIENT_IP',
-            'REMOTE_ADDR',
-        ];
+        $directIp = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
+        $xForwardedFor = $_SERVER['HTTP_X_FORWARDED_FOR'] ?? null;
+        $xRealIp = $_SERVER['HTTP_X_REAL_IP'] ?? null;
 
-        foreach ($ipKeys as $key) {
-            if (!empty($_SERVER[$key])) {
-                $ip = $_SERVER[$key];
-                if (strpos($ip, ',') !== false) {
-                    $ip = trim(explode(',', $ip)[0]);
-                }
-                if (filter_var($ip, FILTER_VALIDATE_IP)) {
-                    return $ip;
-                }
-            }
-        }
-
-        return '0.0.0.0';
+        return \Jidar\Client\IpUtils::extractClientIp(
+            $directIp,
+            $xForwardedFor,
+            $xRealIp,
+            $this->client->getConfig()->trustedProxies ?? []
+        );
     }
 
     private function shouldSkip(array $request): bool

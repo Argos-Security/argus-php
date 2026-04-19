@@ -17,6 +17,7 @@ class ArgusConfig
     public bool $debug;
     public bool $autoBlockOnBlock;
     public int $autoBlockTTL;
+    public array $trustedProxies;
 
     public function __construct(
         string $apiKey,
@@ -32,6 +33,7 @@ class ArgusConfig
         bool $debug = false,
         bool $autoBlockOnBlock = false,
         int $autoBlockTTL = 3600
+        array $trustedProxies = []
     ) {
         $this->apiKey = $apiKey;
         $this->environmentId = $environmentId;
@@ -46,5 +48,6 @@ class ArgusConfig
         $this->debug = $debug;
         $this->autoBlockOnBlock = $autoBlockOnBlock;
         $this->autoBlockTTL = $autoBlockTTL;
+        $this->trustedProxies = $trustedProxies;
     }
 }
