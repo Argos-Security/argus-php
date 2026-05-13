@@ -1,6 +1,6 @@
 <?php
 
-namespace Jidar\Client;
+namespace Argos\Client;
 
 class IpUtils
 {

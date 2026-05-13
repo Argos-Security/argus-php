@@ -115,10 +115,6 @@ class ComposerStaticInit95e9924f10c7483d1ffea0b71cf1a4f9
             'Laravel\\SerializableClosure\\' => 28,
             'Laravel\\Prompts\\' => 16,
         ),
-        'J' =>
-        array (
-            'Jidar\\' => 6,
-        ),
         'I' =>
         array (
             'Illuminate\\Support\\' => 19,
@@ -158,6 +154,10 @@ class ComposerStaticInit95e9924f10c7483d1ffea0b71cf1a4f9
         'B' =>
         array (
             'Brick\\Math\\' => 11,
+        ),
+        'A' =>
+        array (
+            'Argos\\' => 6,
         ),
     );
 
@@ -373,10 +373,6 @@ class ComposerStaticInit95e9924f10c7483d1ffea0b71cf1a4f9
         array (
             0 => __DIR__ . '/..' . '/laravel/prompts/src',
         ),
-        'Jidar\\' =>
-        array (
-            0 => __DIR__ . '/../..' . '/src',
-        ),
         'Illuminate\\Support\\' =>
         array (
             0 => __DIR__ . '/..' . '/laravel/framework/src/Illuminate/Macroable',
@@ -454,6 +450,10 @@ class ComposerStaticInit95e9924f10c7483d1ffea0b71cf1a4f9
         'Brick\\Math\\' =>
         array (
             0 => __DIR__ . '/..' . '/brick/math/src',
+        ),
+        'Argos\\' =>
+        array (
+            0 => __DIR__ . '/../..' . '/src',
         ),
     );
 

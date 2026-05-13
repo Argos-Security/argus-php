@@ -1,21 +1,21 @@
 <?php
 /**
- * Simple PHP server with Argus middleware
+ * Simple PHP server with Argos middleware
  */
 
 require_once __DIR__ . '/vendor/autoload.php';
 
-use Argus\Client\ArgusClient;
-use Argus\Client\ArgusConfig;
-use Argus\Middleware\PlainPHP\ArgusMiddleware;
+use Argos\Client\ArgosClient;
+use Argos\Client\ArgosConfig;
+use Argos\Middleware\PlainPHP\ArgosMiddleware;
 
 // Config
 $apiKey = 'jidar_env_491b41bcc413856f9429c22e6371adea';
-$baseUrl = 'http://localhost:7656';
+$baseUrl = 'https://api.argossecops.com';
 $port = 8003;
 
-$config = new ArgusConfig($apiKey, $baseUrl);
-$client = new ArgusClient($config);
+$config = new ArgosConfig($apiKey, $baseUrl);
+$client = new ArgosClient($config);
 
 // Use async mode to allow requests through (backend blocks in sync mode)
 $middlewareConfig = [
@@ -26,7 +26,7 @@ $middlewareConfig = [
     'blocklist_check' => false,
 ];
 
-$middleware = new ArgusMiddleware($client, $middlewareConfig);
+$middleware = new ArgosMiddleware($client, $middlewareConfig);
 
 echo "Starting PHP test server on port $port\n";
 
@@ -63,8 +63,8 @@ while ($conn = @stream_socket_accept($server, 5)) {
     } else {
         // Run middleware
         $middleware->run(function() use ($conn, $path, &$response) {
-            $response = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nX-Argus-Verdict: allow\r\nX-Argus-Reason: processed\r\n\r\n" . json_encode([
-                'message' => 'PHP with Argus middleware',
+            $response = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nX-Argos-Verdict: allow\r\nX-Argos-Reason: processed\r\n\r\n" . json_encode([
+                'message' => 'PHP with Argos middleware',
                 'path' => $path
             ]);
         });

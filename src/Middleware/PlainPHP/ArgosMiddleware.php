@@ -1,0 +1,215 @@
+<?php
+
+namespace Argos\Middleware\PlainPHP;
+
+use Argos\Client\ArgosClient;
+use Argos\Errors\ArgosCircuitOpenError;
+
+class ArgosMiddleware
+{
+    private ArgosClient $client;
+    private array $config;
+
+    public function __construct(ArgosClient $client, array $config = [])
+    {
+        $this->client = $client;
+        $this->config = array_merge([
+            'mode' => 'sync',
+            'exclude_paths' => ['/health', '/api/health'],
+            'include_headers' => true,
+            'include_body' => true,
+            'identity_header' => 'x-user-id',
+            'blocklist_check' => true,
+        ], $config);
+    }
+
+    public function run(callable $next): void
+    {
+        $request = $this->getCurrentRequest();
+
+        if ($this->shouldSkip($request)) {
+            $next();
+            return;
+        }
+
+        $ip = $this->getClientIp($request);
+        $userId = $this->getUserId($request);
+
+        $ipResult = $this->client->isBlocked($ip);
+        if ($ipResult['blocked']) {
+            $this->blockedResponse($ipResult['reason']);
+            return;
+        }
+
+        if ($userId !== null && $userId !== '') {
+            $userResult = $this->client->isUserBlocked($userId);
+            if ($userResult['blocked']) {
+                $this->blockedResponse($userResult['reason']);
+                return;
+            }
+        }
+
+        $payload = $this->buildPayload($request);
+
+        if ($this->config['mode'] === 'async') {
+            $this->client->queueEvent($payload, $this->buildMetadata($request, $ip));
+            $next();
+            return;
+        }
+
+        try {
+            $event = $this->client->ingest($payload, $this->buildMetadata($request, $ip));
+            
+            // Use signal from ingest response directly
+            $signal = $event->signal ?? 'ALLOW';
+            $verdict = strtoupper($signal) === 'BLOCK' ? 'block' : 'allow';
+            $reason = $event->anomalyScore !== null ? 'anomaly_score=' . $event->anomalyScore : 'ingest_response';
+
+            $this->setVerdictHeaders($verdict, $reason);
+
+            if ($verdict === 'block') {
+                $this->blockedResponse($reason);
+                return;
+            }
+
+            $next();
+        } catch (ArgosCircuitOpenError $e) {
+            $next();
+        }
+    }
+
+    private function getCurrentRequest(): array
+    {
+        return [
+            'method' => $_SERVER['REQUEST_METHOD'] ?? 'GET',
+            'path' => parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH),
+            'url' => ($_SERVER['REQUEST_SCHEME'] ?? 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? '') . ($_SERVER['REQUEST_URI'] ?? '/'),
+            'ip' => $this->getClientIpFromServer(),
+            'user_agent' => $_SERVER['HTTP_USER_AGENT'] ?? '',
+            'body' => $_POST,
+            'headers' => getallheaders() ?: [],
+        ];
+    }
+
+    private function getClientIp(array $request): string
+    {
+        return $request['ip'];
+    }
+
+    private function getUserId(array $request): ?string
+    {
+        $identityHeader = $this->config['identity_header'];
+        $headers = $request['headers'] ?? [];
+        
+        if (!empty($headers[$identityHeader])) {
+            return $headers[$identityHeader];
+        }
+        
+        foreach (['x-user-id', 'x-auth-user-id', 'remote-user'] as $header) {
+            if (!empty($headers[$header])) {
+                return $headers[$header];
+            }
+        }
+        
+        return null;
+    }
+
+    private function getClientIpFromServer(): string
+    {
+        $directIp = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
+        $xForwardedFor = $_SERVER['HTTP_X_FORWARDED_FOR'] ?? null;
+        $xRealIp = $_SERVER['HTTP_X_REAL_IP'] ?? null;
+
+        return \Argos\Client\IpUtils::extractClientIp(
+            $directIp,
+            $xForwardedFor,
+            $xRealIp,
+            $this->client->getConfig()->trustedProxies ?? []
+        );
+    }
+
+    private function shouldSkip(array $request): bool
+    {
+        $path = $request['path'];
+        foreach ($this->config['exclude_paths'] as $excluded) {
+            if (fnmatch($excluded, $path)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private function buildPayload(array $request): array
+    {
+        $body = $request['body'] ?? [];
+        unset($body['password'], $body['token'], $body['secret']);
+
+        $payload = [
+            'event' => [
+                'type' => 'http_request',
+                'method' => $request['method'],
+                'path' => $request['path'],
+                'timestamp' => gmdate('Y-m-d\TH:i:s\Z'),
+            ],
+            'actor' => [
+                'user_id' => $this->getUserId($request) ?: 'anonymous',
+                'ip' => $request['ip'],
+                'ua' => $request['user_agent'] ?: '',
+            ],
+            'data' => [
+                'headers' => $this->config['include_headers'] ? ($request['headers'] ?? []) : [],
+                'query' => $this->getQueryData(),
+                'content_length' => (int) ($request['headers']['Content-Length'] ?? 0),
+                'is_ajax' => ($request['headers']['X-Requested-With'] ?? '') === 'XMLHttpRequest' || str_contains($request['headers']['Accept'] ?? '', 'application/json'),
+            ],
+        ];
+
+        if ($this->config['include_body']) {
+            $payload['data']['body'] = json_encode($body);
+        }
+
+        return $payload;
+    }
+
+    private function getQueryData(): array
+    {
+        $query = [];
+        parse_str($_SERVER['QUERY_STRING'] ?? '', $query);
+        return $query;
+    }
+
+    private function buildMetadata(array $request, string $ip): array
+    {
+        $metadata = [
+            'source' => 'middleware-plainphp-' . $this->config['mode'],
+            'client_ip' => $ip,
+            'schema_version' => '2',
+        ];
+
+        $identityHeader = $this->config['identity_header'];
+        if (!empty($request['headers'][$identityHeader])) {
+            $metadata['externalID'] = $request['headers'][$identityHeader];
+        }
+
+        return $metadata;
+    }
+
+    private function setVerdictHeaders(string $verdict, string $reason = ''): void
+    {
+        header('X-Argos-Verdict: ' . $verdict);
+        if ($reason) {
+            header('X-Argos-Reason: ' . $reason);
+        }
+    }
+
+    private function blockedResponse(?string $reason): void
+    {
+        http_response_code(403);
+        header('Content-Type: application/json');
+        echo json_encode([
+            'error' => 'Access denied',
+            'reason' => $reason,
+        ]);
+        exit;
+    }
+}

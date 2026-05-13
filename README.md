@@ -1,142 +1,119 @@
-# Argus Security SDK - PHP
+# 🛡️ argos SDK for PHP
 
-A production-grade PHP SDK for integrating Argus security services into your application.
+[![Latest Version on Packagist](https://img.shields.io/packagist/v/argos-sdk/argos-php.svg?style=flat-square)](https://packagist.org/packages/argos-sdk/argos-php)
+[![Total Downloads](https://img.shields.io/packagist/dt/argos-sdk/argos-php.svg?style=flat-square)](https://packagist.org/packages/argos-sdk/argos-php)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-## Features
+**argos** is a production-grade security SDK for PHP, designed for real-time threat detection, fraud prevention, and automated response. It monitors incoming requests, scores risk using advanced ML models, and enables you to block threats instantly.
 
-- **Security at AI Speed**: Real-time threat detection for PHP applications.
-- **Zero Latency**: Asynchronous event ingestion via cURL and local queuing.
-- **Hybrid Security Model**: Flexible async ingestion or synchronous verdict enforcement.
-- **Production Grade**: Circuit breaker and retry logic built into the core client.
-- **Zero Dependencies**: Lightweight implementation using only native PHP cURL.
+---
 
-## Installation
+## ✨ Key Features
+
+- **🚀 High Leverage**: Zero-config initialization with `initialize()` for environment auto-detection.
+- **⚡ Smart Batching**: Automatic event queuing and background flushing via shutdown hooks.
+- **🛡️ Framework First**: Native support for **Laravel, WordPress**, and **Plain PHP** applications.
+- **🔄 Resilience Built-in**: Circuit breakers, exponential backoff, and TTL-based blocklist caching.
+- **🧩 Deep Locality**: Centralized IP extraction and packet normalization.
+
+---
+
+## 📦 Installation
 
 ```bash
-composer require argus-sdk/argus-php
+composer require argos-sdk/argos-php
 ```
 
-## Quick Start
+---
 
-### Manual Integration
+## 🚀 Quick Start
+
+### 1. Basic Ingestion
+The simplest way to start monitoring events.
 
 ```php
-use Argus\Client\ArgusClient;
-use Argus\Client\ArgusConfig;
+use Argos\Client\ArgosClient;
+use Argos\Client\ArgosConfig;
 
-// Initialize config
-$config = new ArgusConfig(
+$config = new ArgosConfig(
     apiKey: 'your-api-key',
+    autoBlockOnBlock: true
 );
 
-// Initialize client
-$client = new ArgusClient($config);
+$client = new ArgosClient($config);
+$client->initialize(); // Auto-detects environment ID
 
 // Ingest an event
-$event = $client->ingest([
+$client->ingest([
     'event_type' => 'login',
-    'user_id' => 'user123',
-    'ip_address' => '192.168.1.1',
+    'user_id' => 'user_123',
     'status' => 'success'
 ]);
-
-// Get decision
-$decision = $client->getDecision($event->id);
-
-if ($decision->verdict === 'block') {
-    echo "Blocked: " . $decision->reason;
-} else {
-    echo "Allowed";
-}
 ```
 
-## Middleware Integration
+### 2. Using Middleware (The Recommended Way)
+Drop argos into your application for instant protection.
 
-### Laravel
-
-Register the middleware in `app/Http/Kernel.php` or your routes:
-
-```php
-// In app/Http/Kernel.php
-protected $middleware = [
-    // ...
-    \Argus\Middleware\Laravel\ArgusMiddleware::class,
-];
-```
-
-Or register the service provider:
+#### Laravel Example
+Register the middleware in your `Kernel.php` or route files:
 
 ```php
-// In config/app.php
-'providers' => [
-    // ...
-    \Argus\Middleware\Laravel\ArgusServiceProvider::class,
-],
-```
-
-Then configure in `config/argus.php`:
-
-```php
-return [
-    'api_key' => env('ARGUS_API_KEY'),
-    'mode' => env('ARGUS_MODE', 'async'),
-    'exclude_paths' => ['/health', '/api/health'],
-];
-```
-
-### Plain PHP
-
-```php
-use Argus\Client\ArgusClient;
-use Argus\Client\ArgusConfig;
-use Argus\Middleware\PlainPHP\ArgusMiddleware;
-
-$config = new ArgusConfig('your-api-key');
-$client = new ArgusClient($config);
-
-$middleware = new ArgusMiddleware($client, [
-    'mode' => 'async',
-    'exclude_paths' => ['/health'],
-]);
-
-// Apply to request
-$middleware->handle($_SERVER['REQUEST_URI'], function($uri) {
-    // Your route handling
+// In a route group
+Route::middleware([\Argos\Middleware\Laravel\ArgosMiddleware::class])->group(function () {
+    Route::get('/secure-data', function () {
+        return response()->json(['message' => 'Secure!']);
+    });
 });
 ```
 
-## Configuration Options
-
-| Option | Type | Default | Description |
-|--------|------|---------|-------------|
-| `apiKey` | string | (required) | Your Argus API Key |
-| `timeout` | int | `30000` | Request timeout in ms |
-| `maxRetries` | int | `3` | Maximum retry attempts |
-| `circuitBreakerThreshold` | int | `5` | Failures before circuit opens |
-| `circuitBreakerTimeout` | int | `60000` | Circuit reset timeout in ms |
-| `debug` | bool | `false` | Enable debug logging |
-
-## Error Handling
-
+#### Plain PHP Example
 ```php
-use Argus\Errors\ArgusError;
-use Argus\Errors\ArgusAuthenticationError;
-use Argus\Errors\ArgusRateLimitError;
-use Argus\Errors\ArgusCircuitOpenError;
-
-try {
-    $event = $client->ingest([...]);
-} catch (ArgusAuthenticationError $e) {
-    echo "Invalid API key";
-} catch (ArgusRateLimitError $e) {
-    echo "Rate limited, retry after " . $e->retryAfter . "s";
-} catch (ArgusCircuitOpenError $e) {
-    echo "Service unavailable";
-} catch (ArgusError $e) {
-    echo "Error: " . $e->getMessage();
-}
+$middleware = new \Argos\Middleware\PlainPHP\ArgosMiddleware($client);
+$middleware->run(function() {
+    // Your application logic here
+    echo "Processing request...";
+});
 ```
 
-## License
+---
 
-MIT
+## 🛠️ Middleware Support
+
+| Platform | Middleware / Plugin |
+|----------|---------------------|
+| **Laravel** | `Argos\Middleware\Laravel\ArgosMiddleware` |
+| **WordPress** | `Argos\Middleware\WordPress\ArgosMiddleware` |
+| **Plain PHP** | `Argos\Middleware\PlainPHP\ArgosMiddleware` |
+
+---
+
+## ⚙️ Configuration Options
+
+| Option | Default | Description |
+|--------|---------|-------------|
+| `apiKey` | Required | Your Argos API key. |
+| `environmentId` | Auto | Set manually or let `initialize()` detect it. |
+| `autoBlockOnBlock` | `false` | Automatically block IPs that return a BLOCK verdict. |
+| `flushInterval` | `5s` | Interval for automatic background event flushing. |
+| `batchSize` | `50` | Max events per batch flush. |
+| `blocklistCacheTTL` | `60s` | TTL for in-memory blocklist check cache. |
+| `timeout` | `30s` | Request timeout for API calls. |
+
+---
+
+## 🤝 Contributing
+
+We welcome contributions! Please see our [CONTRIBUTORS.md](./CONTRIBUTORS.md) for our coding philosophy and standards.
+
+To run the test suite:
+```bash
+vendor/bin/phpunit
+```
+
+---
+
+## 📄 License
+
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+
+*Copyright © 2026 Tachyonix Security. All rights reserved.*

@@ -1,11 +1,11 @@
 {
-    "name": "argus-sdk/argus-php",
-    "description": "Argus PHP SDK",
+    "name": "argos-sdk/argos-php",
+    "description": "argos Security SDK for PHP",
     "type": "library",
     "license": "MIT",
     "autoload": {
         "psr-4": {
-            "Argus\\": "src/"
+            "Argos\\": "src/"
         }
     },
     "require": {
@@ -23,7 +23,7 @@
     "extra": {
         "laravel": {
             "providers": [
-                "Argus\\Middleware\\Laravel\\ArgusServiceProvider"
+                "Argos\\Middleware\\Laravel\\ArgosServiceProvider"
             ]
         }
     }

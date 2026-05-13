@@ -1,0 +1,197 @@
+<?php
+
+namespace Argos\Middleware\Laravel;
+
+use Closure;
+use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Argos\Client\ArgosClient;
+use Argos\Errors\ArgosCircuitOpenError;
+use Illuminate\Support\Facades\Log;
+
+class ArgosMiddleware
+{
+    private array $config;
+
+    public function __construct(array $config = [])
+    {
+        $this->config = array_merge([
+            'mode' => 'sync',
+            'exclude_paths' => ['/health', '/api/health'],
+            'include_headers' => true,
+            'include_body' => true,
+            'identity_header' => 'x-user-id',
+            'blocklist_check' => true,
+        ], $config);
+    }
+
+    public function handle(Request $request, Closure $next): Response
+    {
+        $client = app(ArgosClient::class);
+        
+        if ($this->shouldSkip($request)) {
+            return $next($request);
+        }
+
+        $directIp = $request->server('REMOTE_ADDR') ?: $request->ip();
+        $ip = \Argos\Client\IpUtils::extractClientIp(
+            $directIp,
+            $request->header('X-Forwarded-For'),
+            $request->header('X-Real-IP'),
+            $client->getConfig()->trustedProxies ?? []
+        );
+        $userId = $this->getUserId($request);
+
+        if ($this->config['blocklist_check']) {
+            $ipResult = $client->isBlocked($ip);
+            if ($ipResult['blocked']) {
+                return $this->blockedResponse($ipResult['reason']);
+            }
+
+            if ($userId !== null && $userId !== '') {
+                $userResult = $client->isUserBlocked($userId);
+                if ($userResult['blocked']) {
+                    return $this->blockedResponse($userResult['reason']);
+                }
+            }
+        }
+
+        $payload = $this->buildPayload($request);
+
+        if ($this->config['mode'] === 'async') {
+            $client->queueEvent($payload, $this->buildMetadata($request, $ip));
+            return $next($request);
+        }
+
+        try {
+            $event = $client->ingest($payload, $this->buildMetadata($request, $ip));
+            
+            $signal = $event->signal ?? 'ALLOW';
+            $verdict = strtoupper($signal) === 'BLOCK' ? 'block' : 'allow';
+            $reason = $event->anomalyScore !== null ? 'anomaly_score=' . $event->anomalyScore : 'ingest_response';
+
+            $response = $next($request);
+
+            $response->headers->set('X-Argos-Verdict', $verdict);
+            $response->headers->set('X-Argos-Reason', $reason);
+
+            if ($verdict === 'block') {
+                return $this->blockedResponse($reason);
+            }
+
+            return $response;
+        } catch (ArgosCircuitOpenError $e) {
+            return $next($request);
+        } catch (\Exception $e) {
+            return $next($request);
+        }
+    }
+
+    private function getUserId(Request $request): ?string
+    {
+        $identityHeader = $this->config['identity_header'];
+        
+        if ($request->hasHeader($identityHeader)) {
+            return $request->header($identityHeader);
+        }
+        
+        if ($request->hasHeader('x-user-id')) {
+            return $request->header('x-user-id');
+        }
+        
+        if ($request->hasHeader('x-auth-user-id')) {
+            return $request->header('x-auth-user-id');
+        }
+        
+        if ($request->user()) {
+            return (string) $request->user()->id;
+        }
+        
+        return null;
+    }
+
+    private function shouldSkip(Request $request): bool
+    {
+        $path = $request->path();
+        foreach ($this->config['exclude_paths'] as $excluded) {
+            if (fnmatch($excluded, $path)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private function buildPayload(Request $request): array
+    {
+        $headers = [];
+        foreach ($request->headers->all() as $key => $values) {
+            $headers[(string)$key] = (string)($values[0] ?? '');
+        }
+
+        $query = [];
+        foreach ($request->query() as $key => $value) {
+            if (is_array($value)) {
+                $query[(string)$key] = json_encode($value);
+            } else {
+                $query[(string)$key] = (string)$value;
+            }
+        }
+
+        $payload = [
+            'event' => [
+                'type' => 'http_request',
+                'method' => $request->method(),
+                'path' => $request->path(),
+                'timestamp' => gmdate('Y-m-d\TH:i:s\Z'),
+            ],
+            'actor' => [
+                'user_id' => $this->getUserId($request) ?: 'anonymous',
+                'ip' => $request->ip(),
+                'ua' => $request->userAgent() ?: '',
+            ],
+            'data' => [
+                'headers' => (object)($this->config['include_headers'] ? $headers : []),
+                'query' => (object)$query,
+                'content_length' => (int) $request->header('Content-Length', 0),
+                'is_ajax' => $request->ajax() || str_contains($request->header('Accept', ''), 'application/json'),
+            ],
+        ];
+
+        if ($this->config['include_body']) {
+            $body = $request->except(['password', 'token', 'secret']);
+            if (empty($body)) {
+                $payload['data']['body'] = '';
+            } else {
+                $payload['data']['body'] = json_encode($body);
+            }
+        }
+
+        return $payload;
+    }
+
+    private function buildMetadata(Request $request, string $ip): array
+    {
+        $metadata = [
+            'source' => 'middleware-laravel-' . $this->config['mode'],
+            'client_ip' => $ip,
+            'schema_version' => '2',
+        ];
+
+        $identityHeader = $this->config['identity_header'];
+        if ($request->hasHeader($identityHeader)) {
+            $metadata['externalID'] = $request->header($identityHeader);
+        } elseif ($request->user()) {
+            $metadata['externalID'] = (string) $request->user()->id;
+        }
+
+        return $metadata;
+    }
+
+    private function blockedResponse(?string $reason): Response
+    {
+        return response()->json([
+            'error' => 'Access denied',
+            'reason' => $reason,
+        ], 403);
+    }
+}
