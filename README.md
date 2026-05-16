@@ -101,6 +101,32 @@ $middleware->run(function() {
 
 ---
 
+## 🎮 Demo: Test server
+
+A working PHP demo lives in [`test_server.php`](test_server.php) — a minimal HTTP server protected by Argos middleware.
+
+### Run it
+
+```bash
+composer install
+ARGOS_API_KEY=your_key php test_server.php
+```
+
+The server listens on port `8003` by default. Try:
+
+```bash
+# Allowed
+curl http://localhost:8003/
+
+# Blocked — XSS payload in body
+curl -X POST http://localhost:8003/api/echo \
+  -H "Content-Type: application/json" \
+  -d '{"text": "<script>alert(\"xss\")</script>"}'
+# → HTTP 403 with X-Argos-Verdict: BLOCK
+```
+
+---
+
 ## 🤝 Contributing
 
 We welcome contributions! Please see our [CONTRIBUTORS.md](./CONTRIBUTORS.md) for our coding philosophy and standards.
