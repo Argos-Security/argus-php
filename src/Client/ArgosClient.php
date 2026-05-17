@@ -15,6 +15,7 @@ use Argos\Errors\ArgosCircuitOpenError;
 use Argos\Errors\ArgosTimeoutError;
 use Argos\Errors\ArgosValidationError;
 use Argos\Validation\Validator;
+use Argos\Validation\SpecValidator;
 
 class ArgosClient
 {
@@ -22,6 +23,7 @@ class ArgosClient
     private RetryCalculator $retryCalculator;
     private \Argos\Core\BlocklistCache $blocklistCache;
     private array $eventQueue = [];
+    private SpecValidator $specValidator;
 
     public function __construct(
         private ArgosConfig $config,
@@ -42,6 +44,7 @@ class ArgosClient
         ));
 
         $this->blocklistCache = new \Argos\Core\BlocklistCache($config->blocklistCacheTTL);
+        $this->specValidator = new SpecValidator($config->baseUrl, $config->apiKey);
 
         // Best effort: flush on shutdown
         register_shutdown_function([$this, 'close']);
@@ -54,6 +57,8 @@ class ArgosClient
 
     public function initialize(): bool
     {
+        $this->specValidator->initialize();
+
         if (!empty($this->config->environmentId)) {
             return true;
         }
@@ -107,10 +112,56 @@ class ArgosClient
             }
         }
 
+        $this->validateSpecLocally($payload, $m);
+
         return [
             'payload' => (object) $payload,
             'metadata' => (object) $m,
         ];
+    }
+
+    private function validateSpecLocally(array $payload, array &$metadata): void
+    {
+        if (!isset($this->specValidator)) {
+            return;
+        }
+
+        $method = '';
+        $path = '';
+        $body = null;
+        $headers = [];
+        $query = [];
+
+        if (isset($payload['event'])) {
+            $e = (array) $payload['event'];
+            $method = $e['method'] ?? '';
+            $path = $e['path'] ?? '';
+        }
+
+        if (isset($payload['data'])) {
+            $d = (array) $payload['data'];
+            if (isset($d['headers'])) {
+                $headers = (array) $d['headers'];
+            }
+            if (isset($d['query'])) {
+                $query = (array) $d['query'];
+            }
+            if (isset($d['body'])) {
+                $body = $d['body'];
+            }
+        }
+
+        if (!empty($method) && !empty($path)) {
+            $res = $this->specValidator->validate($method, $path, $headers, $query, $body);
+            if ($res !== null) {
+                $metadata['sdk_validation'] = json_encode($res);
+                error_log(sprintf(
+                    "[Argos-SDK] Event validated locally: valid=%s route_matched=%s",
+                    $res['valid'] ? 'true' : 'false',
+                    $res['route_matched'] ? 'true' : 'false'
+                ));
+            }
+        }
     }
 
     public function ingest(array $payload, ?array $metadata = null): Event
