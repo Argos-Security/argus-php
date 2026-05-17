@@ -60,6 +60,33 @@ while ($conn = @stream_socket_accept($server, 5)) {
     // Route
     if ($path === '/health') {
         $response = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\r\n{\"status\":\"ok\"}";
+    } elseif ($path === '/api/argos/spec-status' && $method === 'GET') {
+        $sv = $client->getSpecValidator();
+        $body = json_encode([
+            'loaded'      => $sv->isLoaded(),
+            'last_fetch'  => $sv->getLastFetch() ? gmdate('c', $sv->getLastFetch()) : null,
+            'ttl_seconds' => $sv->getTtl(),
+            'path_count'  => $sv->getPathCount(),
+        ]);
+        $response = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\r\n$body";
+    } elseif ($path === '/api/argos/validate' && $method === 'POST') {
+        $bodyText = '';
+        while (!feof($conn)) {
+            $chunk = fread($conn, 4096);
+            if ($chunk === false || $chunk === '') break;
+            $bodyText .= $chunk;
+            if (strlen($chunk) < 4096) break;
+        }
+        $input = json_decode($bodyText, true) ?: [];
+        $result = $client->getSpecValidator()->validate(
+            $input['method'] ?? 'GET',
+            $input['path']   ?? '/',
+            [],
+            [],
+            $input['body']   ?? null
+        );
+        $body = json_encode($result ?? ['skipped' => true, 'reason' => 'spec not loaded']);
+        $response = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\r\n$body";
     } else {
         // Run middleware
         $middleware->run(function() use ($conn, $path, &$response) {

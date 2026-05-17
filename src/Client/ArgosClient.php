@@ -55,6 +55,11 @@ class ArgosClient
         return $this->config;
     }
 
+    public function getSpecValidator(): SpecValidator
+    {
+        return $this->specValidator;
+    }
+
     public function initialize(): bool
     {
         $this->specValidator->initialize();

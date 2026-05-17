@@ -13,6 +13,11 @@ class SpecValidator
         private string $apiKey
     ) {}
 
+    public function isLoaded(): bool { return $this->cachedSpec !== null; }
+    public function getLastFetch(): int { return $this->lastFetch; }
+    public function getTtl(): int { return $this->ttl; }
+    public function getPathCount(): int { return count($this->cachedSpec['paths'] ?? []); }
+
     public function initialize(): void
     {
         try {
