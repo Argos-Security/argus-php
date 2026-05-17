@@ -100,6 +100,11 @@ class SpecValidator
         $matchedPattern = null;
         $pathItem = null;
 
+        // Normalize path - ensure it starts with /
+        if ($path !== '' && $path[0] !== '/') {
+            $path = '/' . $path;
+        }
+
         // Route matching
         foreach ($paths as $pattern => $item) {
             $regex = $this->openApiPathToRegExp($pattern);
@@ -136,14 +141,35 @@ class SpecValidator
         }
 
         // Body validation
-        if ($body && isset($operation['requestBody'])) {
-            $content = $operation['requestBody']['content'] ?? [];
+        $requestBody = $operation['requestBody'] ?? null;
+        if ($requestBody !== null) {
+            $content = $requestBody['content'] ?? [];
             $jsonContent = $content['application/json'] ?? [];
-            $schema = $jsonContent['schema'] ?? null;
+            $formContent = $content['application/x-www-form-urlencoded'] ?? [];
+            $schema = $jsonContent['schema'] ?? $formContent['schema'] ?? null;
 
             if ($schema) {
-                try {
+                $parsedBody = null;
+
+                // Try to parse JSON first
+                if ($jsonContent && $body !== null && $body !== '') {
                     $parsedBody = is_string($body) ? json_decode($body, true) : $body;
+                    if (json_last_error() !== JSON_ERROR_NONE) {
+                        $parsedBody = null;
+                    }
+                }
+
+                // If JSON parsing failed or no JSON content, try form data
+                if ($parsedBody === null && $formContent && $body !== null && $body !== '') {
+                    parse_str($body, $parsedBody);
+                }
+
+                // If no body provided or empty, use empty array to validate required fields
+                if ($parsedBody === null) {
+                    $parsedBody = [];
+                }
+
+                try {
                     $violations = [];
                     $this->validateSchema($parsedBody, $schema, '', $violations);
 
