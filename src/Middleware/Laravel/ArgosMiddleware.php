@@ -56,16 +56,33 @@ class ArgosMiddleware
             }
         }
 
+        // Spec validation (non-blocking, just report in headers)
+        $specValidator = $client->getSpecValidator();
+        $specResult = $specValidator->validate(
+            $request->method(),
+            '/' . ltrim($request->path(), '/'),
+            $request->headers->all(),
+            $request->query->all(),
+            $request->getContent() ?: null
+        );
+
+        // Store spec validation result for response headers
+        $specValid = $specResult['valid'] ?? true;
+        $specViolations = $specResult['violations'] ?? [];
+        $specRouteMatched = $specResult['route_matched'] ?? false;
+
         $payload = $this->buildPayload($request);
 
         if ($this->config['mode'] === 'async') {
             $client->queueEvent($payload, $this->buildMetadata($request, $ip));
-            return $next($request);
+            $response = $next($request);
+            $this->addSpecValidationHeaders($response, $specValid, $specRouteMatched, $specViolations);
+            return $response;
         }
 
         try {
             $event = $client->ingest($payload, $this->buildMetadata($request, $ip));
-            
+
             $signal = $event->signal ?? 'ALLOW';
             $verdict = strtoupper($signal) === 'BLOCK' ? 'block' : 'allow';
             $reason = $event->anomalyScore !== null ? 'anomaly_score=' . $event->anomalyScore : 'ingest_response';
@@ -74,6 +91,7 @@ class ArgosMiddleware
 
             $response->headers->set('X-Argos-Verdict', $verdict);
             $response->headers->set('X-Argos-Reason', $reason);
+            $this->addSpecValidationHeaders($response, $specValid, $specRouteMatched, $specViolations);
 
             if ($verdict === 'block') {
                 return $this->blockedResponse($reason);
@@ -141,7 +159,7 @@ class ArgosMiddleware
             'event' => [
                 'type' => 'http_request',
                 'method' => $request->method(),
-                'path' => $request->path(),
+                'path' => '/' . ltrim($request->path(), '/'),
                 'timestamp' => gmdate('Y-m-d\TH:i:s\Z'),
             ],
             'actor' => [
@@ -193,5 +211,17 @@ class ArgosMiddleware
             'error' => 'Access denied',
             'reason' => $reason,
         ], 403);
+    }
+
+    private function addSpecValidationHeaders(Response $response, bool $valid, bool $routeMatched, array $violations): void
+    {
+        $response->headers->set('X-Argos-Spec-Valid', $valid ? 'true' : 'false');
+        $response->headers->set('X-Argos-Spec-Route-Matched', $routeMatched ? 'true' : 'false');
+        $response->headers->set('X-Argos-Spec-Violations', count($violations));
+
+        if (!empty($violations)) {
+            $violationTypes = array_unique(array_map(fn($v) => $v['type'] ?? 'UNKNOWN', $violations));
+            $response->headers->set('X-Argos-Spec-Violation-Types', implode(',', $violationTypes));
+        }
     }
 }
