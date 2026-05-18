@@ -4,6 +4,7 @@ namespace Argos\Middleware\PlainPHP;
 
 use Argos\Client\ArgosClient;
 use Argos\Errors\ArgosCircuitOpenError;
+use Argos\Errors\ArgosError;
 
 class ArgosMiddleware
 {
@@ -74,6 +75,16 @@ class ArgosMiddleware
 
             $next();
         } catch (ArgosCircuitOpenError $e) {
+            // Circuit is open — let the request through.
+            $next();
+        } catch (ArgosError $e) {
+            // Any other SDK error (network, auth, etc.) — fail open. The host
+            // app must never go down because Argos is unreachable.
+            error_log('[Argos-SDK] ingest failed, allowing request: ' . $e->getMessage());
+            $next();
+        } catch (\Throwable $e) {
+            // Catch-all for truly unexpected errors. Still fail open.
+            error_log('[Argos-SDK] unexpected error in middleware: ' . $e->getMessage());
             $next();
         }
     }
