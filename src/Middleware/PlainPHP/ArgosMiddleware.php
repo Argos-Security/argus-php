@@ -91,13 +91,23 @@ class ArgosMiddleware
 
     private function getCurrentRequest(): array
     {
+        // For JSON bodies, $_POST is empty — fall back to raw php://input.
+        $body = $_POST;
+        if (empty($body)) {
+            $raw = @file_get_contents('php://input');
+            if ($raw !== false && $raw !== '') {
+                $decoded = json_decode($raw, true);
+                $body = is_array($decoded) ? $decoded : ['_raw' => $raw];
+            }
+        }
+
         return [
             'method' => $_SERVER['REQUEST_METHOD'] ?? 'GET',
             'path' => parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH),
             'url' => ($_SERVER['REQUEST_SCHEME'] ?? 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? '') . ($_SERVER['REQUEST_URI'] ?? '/'),
             'ip' => $this->getClientIpFromServer(),
             'user_agent' => $_SERVER['HTTP_USER_AGENT'] ?? '',
-            'body' => $_POST,
+            'body' => $body,
             'headers' => getallheaders() ?: [],
         ];
     }
