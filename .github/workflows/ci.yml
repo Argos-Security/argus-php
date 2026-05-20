@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: [ main  ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  integration:
+    name: Integration · Plain PHP
+    runs-on: ubuntu-latest
+    env:
+      ARGOS_API_KEY: ${{ secrets.ARGOS_TEST_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          tools: composer
+      - name: Composer install
+        working-directory: test-apps/plain
+        run: composer install --no-progress --no-interaction
+      - name: Boot + smoke + block
+        working-directory: test-apps/plain
+        run: |
+          PORT=18401 php -S 0.0.0.0:18401 router.php > /tmp/app.log 2>&1 &
+          PID=$!
+          for _ in $(seq 1 30); do
+            ss -ltn 2>/dev/null | grep -q ":18401" && break
+            sleep 0.5
+          done
+          sleep 4
+          bash $GITHUB_WORKSPACE/test-apps/_scripts/smoke.sh 18401 "php/plain"
+          if [[ -n "${ARGOS_API_KEY:-}" ]]; then
+            bash $GITHUB_WORKSPACE/test-apps/_scripts/block-fresh.sh 18401 "php/plain"
+          fi
+          kill $PID 2>/dev/null || true
+          tail -20 /tmp/app.log

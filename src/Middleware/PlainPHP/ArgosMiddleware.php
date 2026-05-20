@@ -165,6 +165,14 @@ class ArgosMiddleware
         $body = $request['body'] ?? [];
         unset($body['password'], $body['token'], $body['secret']);
 
+        // The backend expects data.headers and data.query to be JSON OBJECTS.
+        // PHP encodes empty arrays as `[]`, which makes the backend reject the
+        // request with 500 "failed to process event". Force stdClass for empty.
+        $headers = $this->config['include_headers'] ? ($request['headers'] ?? []) : [];
+        $query   = $this->getQueryData();
+        if (empty($headers)) $headers = new \stdClass();
+        if (empty($query))   $query   = new \stdClass();
+
         $payload = [
             'event' => [
                 'type' => 'http_request',
@@ -178,15 +186,21 @@ class ArgosMiddleware
                 'ua' => $request['user_agent'] ?: '',
             ],
             'data' => [
-                'headers' => $this->config['include_headers'] ? ($request['headers'] ?? []) : [],
-                'query' => $this->getQueryData(),
+                'headers' => $headers,
+                'query'   => $query,
                 'content_length' => (int) ($request['headers']['Content-Length'] ?? 0),
                 'is_ajax' => ($request['headers']['X-Requested-With'] ?? '') === 'XMLHttpRequest' || str_contains($request['headers']['Accept'] ?? '', 'application/json'),
             ],
         ];
 
         if ($this->config['include_body']) {
-            $payload['data']['body'] = json_encode($body);
+            // body is already a string when read from php://input (see
+            // getCurrentRequest). If it's still a parsed array, re-encode.
+            if (is_string($body)) {
+                $payload['data']['body'] = $body;
+            } else {
+                $payload['data']['body'] = json_encode($body, JSON_UNESCAPED_SLASHES);
+            }
         }
 
         return $payload;
