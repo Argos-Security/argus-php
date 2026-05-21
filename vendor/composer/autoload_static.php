@@ -36,6 +36,7 @@ class ComposerStaticInit95e9924f10c7483d1ffea0b71cf1a4f9
         '493c6aea52f6009bab023b26c21a386a' => __DIR__ . '/..' . '/laravel/framework/src/Illuminate/Support/functions.php',
         '58571171fd5812e6e447dce228f52f4d' => __DIR__ . '/..' . '/laravel/framework/src/Illuminate/Support/helpers.php',
         'ec07570ca5a812141189b1fa81503674' => __DIR__ . '/..' . '/phpunit/phpunit/src/Framework/Assert/Functions.php',
+        'd7d8d48a4f5d23259fcff4e56598cf4a' => __DIR__ . '/../..' . '/src/bootstrap_aliases.php',
     );
 
     public static $prefixLengthsPsr4 = array (

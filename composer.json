@@ -6,7 +6,10 @@
     "autoload": {
         "psr-4": {
             "Argos\\": "src/"
-        }
+        },
+        "files": [
+            "src/bootstrap_aliases.php"
+        ]
     },
     "require": {
         "php": ">=8.0",
