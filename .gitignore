@@ -1,0 +1,7 @@
+.phpunit.result.cache
+.phpunit.cache/
+composer.phar
+.idea/
+.env
+*.log
+test-apps/*/vendor/

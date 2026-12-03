@@ -1,9 +1,9 @@
 <?php return array(
     'root' => array(
         'name' => 'argos-sdk/argos-php',
-        'pretty_version' => 'dev-main',
-        'version' => 'dev-main',
-        'reference' => 'cd154b83de7a3770354ae27de1197cc21816d382',
+        'pretty_version' => '1.2.0',
+        'version' => '1.2.0.0',
+        'reference' => null,
         'type' => 'library',
         'install_path' => __DIR__ . '/../../',
         'aliases' => array(),
@@ -11,9 +11,9 @@
     ),
     'versions' => array(
         'argos-sdk/argos-php' => array(
-            'pretty_version' => 'dev-main',
-            'version' => 'dev-main',
-            'reference' => 'cd154b83de7a3770354ae27de1197cc21816d382',
+            'pretty_version' => '1.2.0',
+            'version' => '1.2.0.0',
+            'reference' => null,
             'type' => 'library',
             'install_path' => __DIR__ . '/../../',
             'aliases' => array(),

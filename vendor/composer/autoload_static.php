@@ -158,6 +158,7 @@ class ComposerStaticInit95e9924f10c7483d1ffea0b71cf1a4f9
         ),
         'A' =>
         array (
+            'Argos\\Tests\\' => 12,
             'Argos\\' => 6,
         ),
     );
@@ -451,6 +452,10 @@ class ComposerStaticInit95e9924f10c7483d1ffea0b71cf1a4f9
         'Brick\\Math\\' =>
         array (
             0 => __DIR__ . '/..' . '/brick/math/src',
+        ),
+        'Argos\\Tests\\' =>
+        array (
+            0 => __DIR__ . '/../..' . '/tests',
         ),
         'Argos\\' =>
         array (

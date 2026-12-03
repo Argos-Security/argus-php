@@ -2,6 +2,7 @@
     "name": "argos-sdk/argos-php",
     "description": "argos Security SDK for PHP",
     "type": "library",
+    "version": "1.2.0",
     "license": "MIT",
     "autoload": {
         "psr-4": {
@@ -29,5 +30,14 @@
                 "Argos\\Middleware\\Laravel\\ArgosServiceProvider"
             ]
         }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Argos\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "test": "phpunit",
+        "lint": "find src tests -name '*.php' -print0 | xargs -0 -n1 php -l"
     }
 }
