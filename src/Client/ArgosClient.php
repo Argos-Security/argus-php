@@ -7,6 +7,10 @@ use Argos\Composition\ArgosClient as CompositionClient;
 use Argos\Domain\Configuration\ArgosConfig as DomainConfig;
 use Argos\Domain\Models\Decision;
 use Argos\Domain\Models\Event;
+use Argos\Ports\Outbound\Clock;
+use Argos\Ports\Outbound\Diagnostics;
+use Argos\Ports\Outbound\SpecSource;
+use Argos\Ports\Outbound\Transport;
 
 /**
  * Backwards-compat facade — delegates everything to `Argos\Composition\ArgosClient`.
@@ -20,13 +24,33 @@ class ArgosClient
     private CompositionClient $inner;
     public ArgosConfig $config;
 
-    public function __construct(ArgosConfig $config)
-    {
+    public function __construct(
+        ArgosConfig $config,
+        ?Transport   $transport   = null,
+        ?SpecSource  $specSource  = null,
+        ?Clock       $clock       = null,
+        ?Diagnostics $diagnostics = null,
+    ) {
         $this->config = $config;
-        $this->inner  = new CompositionClient(self::toDomain($config));
+        $this->inner  = new CompositionClient(
+            self::toDomain($config),
+            $transport,
+            $specSource,
+            $clock,
+            $diagnostics,
+        );
     }
 
-    public function getConfig(): ArgosConfig { return $this->config; }
+    public function getConfig(): ArgosConfig
+    {
+        // Keep the legacy facade in sync with env auto-detection performed by
+        // the composition root.
+        $env = $this->inner->getConfig()->environmentId;
+        if ($env !== null && $env !== '') {
+            $this->config->environmentId = $env;
+        }
+        return $this->config;
+    }
     public function getSpecValidator(): SpecValidationService { return $this->inner->specValidator; }
     public function initialize(): bool { return $this->inner->initialize(); }
 
@@ -88,6 +112,7 @@ class ArgosClient
             autoBlockOnBlock:        $c->autoBlockOnBlock,
             autoBlockTTL:            $c->autoBlockTTL,
             trustedProxies:          $c->trustedProxies,
+            specCacheTTL:            $c->specCacheTTL,
         );
     }
 }

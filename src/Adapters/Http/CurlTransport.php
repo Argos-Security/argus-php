@@ -89,11 +89,12 @@ class CurlTransport implements Transport
         throw $lastError ?? new ArgosError('Unknown transport error');
     }
 
-    private function buildHeaders(array $extra): array
+    /** @internal public for the header-contract test; not part of the API. */
+    public function buildHeaders(array $extra = []): array
     {
         $h = [
             'Content-Type: application/json',
-            'User-Agent: Argos-PHP-SDK/1.0.0',
+            'User-Agent: Argos-PHP-SDK/1.2.0',
             'X-Argos-Schema-Version: 2',
         ];
         if (!empty($this->config->apiKey)) {

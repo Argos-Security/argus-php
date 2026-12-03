@@ -8,8 +8,13 @@ use Argos\Client\ArgosClient;
 use Argos\Client\ArgosConfig;
 use Argos\Middleware\PlainPHP\ArgosMiddleware;
 
-$apiKey = getenv('ARGOS_API_KEY') ?: 'argus_env_f52569707c0778c53a85203022e59a95';
-$client = new ArgosClient(new ArgosConfig($apiKey));
+$apiKey  = getenv('ARGOS_API_KEY') ?: 'argos_env_local_test';
+$baseUrl = getenv('ARGOS_BASE_URL') ?: 'https://api.argossecops.com';
+$client = new ArgosClient(new ArgosConfig(
+    apiKey: $apiKey,
+    baseUrl: $baseUrl,
+    trustedProxies: ['127.0.0.1', '::1'],
+));
 
 $middleware = new ArgosMiddleware($client, [
     'mode' => 'sync',

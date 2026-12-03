@@ -36,17 +36,19 @@ class ArgosMiddleware
         $ip = $this->getClientIp($request);
         $userId = $this->getUserId($request);
 
-        $ipResult = $this->client->isBlocked($ip);
-        if ($ipResult['blocked']) {
-            $this->blockedResponse($ipResult['reason']);
-            return;
-        }
-
-        if ($userId !== null && $userId !== '') {
-            $userResult = $this->client->isUserBlocked($userId);
-            if ($userResult['blocked']) {
-                $this->blockedResponse($userResult['reason']);
+        if ($this->config['blocklist_check']) {
+            $ipResult = $this->client->isBlocked($ip);
+            if ($ipResult['blocked']) {
+                $this->blockedResponse($ipResult['reason']);
                 return;
+            }
+
+            if ($userId !== null && $userId !== '') {
+                $userResult = $this->client->isUserBlocked($userId);
+                if ($userResult['blocked']) {
+                    $this->blockedResponse($userResult['reason']);
+                    return;
+                }
             }
         }
 
@@ -231,6 +233,7 @@ class ArgosMiddleware
 
     private function setVerdictHeaders(string $verdict, string $reason = ''): void
     {
+        if (headers_sent()) return;
         header('X-Argos-Verdict: ' . $verdict);
         if ($reason) {
             header('X-Argos-Reason: ' . $reason);
@@ -240,7 +243,7 @@ class ArgosMiddleware
     private function blockedResponse(?string $reason): void
     {
         http_response_code(403);
-        header('Content-Type: application/json');
+        if (!headers_sent()) header('Content-Type: application/json');
         echo json_encode([
             'error' => 'Access denied',
             'reason' => $reason,

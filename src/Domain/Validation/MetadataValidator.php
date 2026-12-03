@@ -62,8 +62,15 @@ class MetadataValidator
     private static function isRFC3339(string $d): bool
     {
         if ($d === '') return true;
-        $dt = \DateTime::createFromFormat(\DateTime::RFC3339, $d);
-        if (!$dt) $dt = \DateTime::createFromFormat('Y-m-d\TH:i:s.uP', $d);
-        return $dt && $dt->format(\DateTime::RFC3339) === $d;
+        // Accept a trailing Z or a numeric offset, with optional fractions.
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/i', $d)) {
+            return false;
+        }
+        try {
+            new \DateTimeImmutable($d);
+            return true;
+        } catch (\Exception $e) {
+            return false;
+        }
     }
 }

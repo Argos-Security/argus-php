@@ -93,7 +93,7 @@ function argos_client(): \Argos\Client\ArgosClient
         $config = new \Argos\Client\ArgosConfig(
             apiKey: $apiKey,
             environmentId: defined('ARGOS_ENVIRONMENT_ID') ? ARGOS_ENVIRONMENT_ID : (get_option('argos_environment_id') ?: null),
-            baseUrl: defined('ARGOS_BASE_URL') ? ARGOS_BASE_URL : get_option('argos_base_url', 'https://argos-api.tachynoix.net')
+            baseUrl: defined('ARGOS_BASE_URL') ? ARGOS_BASE_URL : get_option('argos_base_url', 'https://api.argossecops.com')
         );
 
         $client = new \Argos\Client\ArgosClient($config);

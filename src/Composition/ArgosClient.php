@@ -57,8 +57,9 @@ class ArgosClient
         $this->breaker = new CircuitBreaker(
             threshold: $config->circuitBreakerThreshold,
             timeout:   $config->circuitBreakerTimeout,
+            clock:     $clock,
         );
-        $cache = new BlocklistCache($config->blocklistCacheTTL);
+        $cache = new BlocklistCache($config->blocklistCacheTTL, $clock);
 
         $this->transport     = $transport  ?? new CurlTransport($config, $this->breaker);
         $this->specValidator = new SpecValidationService(
@@ -70,16 +71,17 @@ class ArgosClient
 
         $this->block       = new BlockEntity($this->transport, $this->breaker);
         $this->ingest      = new IngestEvent($config, $this->transport, $this->specValidator, $cache, $this->breaker, $this->block, $diag);
-        $this->batch       = new IngestBatch($config, $this->transport, $this->breaker);
+        $this->batch       = new IngestBatch($config, $this->transport, $this->breaker, $this->block, $cache, $diag);
         $this->checkAccess = new CheckAccess($this->transport, $cache, $this->breaker);
         $this->decision    = new GetDecision($this->transport, $this->breaker);
         $this->detectEnv   = new DetectEnvironment($this->transport, $config, $diag);
         $this->health      = new HealthCheck($this->transport);
         $this->queue       = new EventQueue($config, $this->batch, $diag);
 
-        // PHP is single-process. Initialise spec + env_id eagerly (small
-        // upfront cost; mirrors Python/Ruby SDKs).
-        $this->specValidator->initialize();
+        // PHP is single-process and typically bootstraps per request. Detect
+        // the environment eagerly (the header is required), but load the
+        // OpenAPI document lazily on the first ingest that carries route
+        // information; it is then cached for specCacheTTL seconds.
         $this->detectEnv->execute();
 
         register_shutdown_function([$this, 'close']);

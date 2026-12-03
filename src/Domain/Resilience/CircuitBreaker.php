@@ -2,6 +2,9 @@
 
 namespace Argos\Domain\Resilience;
 
+use Argos\Ports\Outbound\Clock;
+use Argos\Ports\Outbound\SystemClock;
+
 /**
  * Pure state machine: counts consecutive failures, opens after
  * `threshold` hits, auto-resets after `timeout`.
@@ -15,13 +18,19 @@ class CircuitBreaker
     public function __construct(
         public readonly int $threshold = 5,
         public readonly int $timeout = 60,
+        private readonly ?Clock $clock = null,
     ) {}
+
+    private function now(): float
+    {
+        return ($this->clock ?? new SystemClock())->now();
+    }
 
     public function isOpen(): bool
     {
         if (!$this->circuitOpen) return false;
         if ($this->lastFailureTime !== null) {
-            if ((microtime(true) - $this->lastFailureTime) > $this->timeout) {
+            if (($this->now() - $this->lastFailureTime) > $this->timeout) {
                 $this->circuitOpen     = false;
                 $this->failureCount    = 0;
                 return false;
@@ -39,7 +48,7 @@ class CircuitBreaker
     public function recordFailure(): void
     {
         $this->failureCount++;
-        $this->lastFailureTime = microtime(true);
+        $this->lastFailureTime = $this->now();
         if ($this->failureCount >= $this->threshold) {
             $this->circuitOpen = true;
         }

@@ -45,7 +45,7 @@ class OpenApiValidator
         $result['matched_path']  = $matchedPattern;
 
         $operation = $pathItem[$normalizedMethod] ?? null;
-        if (!$operation) {
+        if ($operation === null || !is_array($operation)) {
             $result['valid']        = false;
             $result['violations'][] = [
                 'type'     => 'UNKNOWN_ROUTE',
@@ -53,6 +53,33 @@ class OpenApiValidator
                 'severity' => 80,
             ];
             return $result;
+        }
+
+        // Required parameters (path params are satisfied by the regex match).
+        foreach (($operation['parameters'] ?? []) as $param) {
+            if (!is_array($param) || ($param['required'] ?? false) !== true) continue;
+            $location = (string) ($param['in'] ?? '');
+            $name     = (string) ($param['name'] ?? '');
+            if ($name === '' || $location === 'path') continue;
+
+            $present = true;
+            if ($location === 'query') {
+                $present = array_key_exists($name, $query) && $query[$name] !== null && $query[$name] !== '';
+            } elseif ($location === 'header') {
+                $present = false;
+                foreach ($headers as $key => $value) {
+                    if (strcasecmp((string) $key, $name) === 0) { $present = true; break; }
+                }
+            }
+            if (!$present) {
+                $result['valid'] = false;
+                $result['violations'][] = [
+                    'type'     => 'MISSING_PARAM',
+                    'field'    => $name,
+                    'message'  => "Required $location parameter '$name' is missing",
+                    'severity' => 60,
+                ];
+            }
         }
 
         // Body validation (JSON / form-urlencoded)
@@ -139,7 +166,7 @@ class OpenApiValidator
                 }
             }
         } elseif ($type === 'string') {
-            if (!is_string($data) && !is_scalar($data)) {
+            if (!is_string($data)) {
                 $violations[] = ['type' => 'TYPE_MISMATCH', 'field' => $fieldPath, 'message' => 'Expected string', 'severity' => 30];
             }
         } elseif ($type === 'integer' || $type === 'number') {

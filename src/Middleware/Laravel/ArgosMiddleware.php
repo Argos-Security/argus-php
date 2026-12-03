@@ -12,9 +12,11 @@ use Illuminate\Support\Facades\Log;
 class ArgosMiddleware
 {
     private array $config;
+    private ?ArgosClient $client;
 
-    public function __construct(array $config = [])
+    public function __construct(array $config = [], ?ArgosClient $client = null)
     {
+        $this->client = $client;
         $this->config = array_merge([
             'mode' => 'sync',
             'exclude_paths' => ['/health', '/api/health'],
@@ -27,8 +29,8 @@ class ArgosMiddleware
 
     public function handle(Request $request, Closure $next): Response
     {
-        $client = app(ArgosClient::class);
-        
+        $client = $this->client ?? app(ArgosClient::class);
+
         if ($this->shouldSkip($request)) {
             return $next($request);
         }
@@ -71,11 +73,13 @@ class ArgosMiddleware
         $specViolations = $specResult['violations'] ?? [];
         $specRouteMatched = $specResult['route_matched'] ?? false;
 
-        $payload = $this->buildPayload($request);
+        $payload = $this->buildPayload($request, $ip);
 
         if ($this->config['mode'] === 'async') {
             $client->queueEvent($payload, $this->buildMetadata($request, $ip));
             $response = $next($request);
+            $response->headers->set('X-Argos-Verdict', 'allow');
+            $response->headers->set('X-Argos-Reason', 'async_pending');
             $this->addSpecValidationHeaders($response, $specValid, $specRouteMatched, $specViolations);
             return $response;
         }
@@ -130,7 +134,7 @@ class ArgosMiddleware
 
     private function shouldSkip(Request $request): bool
     {
-        $path = $request->path();
+        $path = '/' . ltrim($request->path(), '/');
         foreach ($this->config['exclude_paths'] as $excluded) {
             if (fnmatch($excluded, $path)) {
                 return true;
@@ -139,7 +143,7 @@ class ArgosMiddleware
         return false;
     }
 
-    private function buildPayload(Request $request): array
+    private function buildPayload(Request $request, string $ip): array
     {
         $headers = [];
         foreach ($request->headers->all() as $key => $values) {
@@ -164,7 +168,7 @@ class ArgosMiddleware
             ],
             'actor' => [
                 'user_id' => $this->getUserId($request) ?: 'anonymous',
-                'ip' => $request->ip(),
+                'ip' => $ip,
                 'ua' => $request->userAgent() ?: '',
             ],
             'data' => [
@@ -207,10 +211,13 @@ class ArgosMiddleware
 
     private function blockedResponse(?string $reason): Response
     {
-        return response()->json([
-            'error' => 'Access denied',
-            'reason' => $reason,
-        ], 403);
+        // Build the response directly so the middleware has no dependency on
+        // the Laravel response factory (and can be unit tested).
+        return new Response(
+            json_encode(['error' => 'Access denied', 'reason' => $reason]),
+            403,
+            ['Content-Type' => 'application/json']
+        );
     }
 
     private function addSpecValidationHeaders(Response $response, bool $valid, bool $routeMatched, array $violations): void

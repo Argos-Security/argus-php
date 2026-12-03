@@ -27,7 +27,7 @@ class BlockEntity
     public function unblock(string $entryId): void
     {
         $res = $this->transport->send(new TransportRequest(
-            method: 'DELETE', endpoint: '/api/v1/admin/blocklist/' . urlencode($entryId),
+            method: 'DELETE', endpoint: '/api/v1/admin/blocklist/' . rawurlencode($entryId),
         ));
         if ($res->isSuccess()) $this->breaker->recordSuccess();
         ResponseInterpreter::interpret($res);

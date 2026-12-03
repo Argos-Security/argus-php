@@ -40,15 +40,23 @@ class IngestEvent
 
         $meta = EventNormalizer::normalize($payload, $metadata, $this->config->environmentId);
         MetadataValidator::validate($meta);
+        // Normalise flat ergonomic events into the v2 parser shape before the
+        // request leaves the process; reject client-side when impossible.
+        $apiPayload = EventNormalizer::normalizePayload($payload, $meta);
         $this->attachSpecValidation($payload, $meta);
 
         $res = $this->transport->send(new TransportRequest(
             method: 'POST',
             endpoint: '/api/v1/ingest',
-            body: ['payload' => (object) $payload, 'metadata' => (object) $meta],
+            body: ['payload' => (object) $apiPayload, 'metadata' => (object) $meta],
         ));
 
-        if ($res->isSuccess()) $this->breaker->recordSuccess();
+        if ($res->isSuccess()) {
+            $this->breaker->recordSuccess();
+        } elseif ($res->status >= 500) {
+            // Feed the breaker so repeated gateway outages open the circuit.
+            $this->breaker->recordFailure();
+        }
 
         $data = ResponseInterpreter::interpretIngest($res);
         $data['payload'] = $payload;

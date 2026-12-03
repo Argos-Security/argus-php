@@ -23,6 +23,7 @@ class ArgosConfig
     public bool $autoBlockOnBlock;
     public int $autoBlockTTL;
     public array $trustedProxies;
+    public int $specCacheTTL;
 
     public function __construct(
         string $apiKey,
@@ -43,7 +44,8 @@ class ArgosConfig
         bool $debug = false,
         bool $autoBlockOnBlock = false,
         int $autoBlockTTL = 3600,
-        array $trustedProxies = []
+        array $trustedProxies = [],
+        int $specCacheTTL = 3600
     ) {
         $this->apiKey = $apiKey;
         $this->environmentId = $environmentId;
@@ -64,5 +66,6 @@ class ArgosConfig
         $this->autoBlockOnBlock = $autoBlockOnBlock;
         $this->autoBlockTTL = $autoBlockTTL;
         $this->trustedProxies = $trustedProxies;
+        $this->specCacheTTL = $specCacheTTL;
     }
 }

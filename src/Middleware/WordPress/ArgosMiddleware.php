@@ -6,9 +6,11 @@ class ArgosMiddleware
 {
     private array $config;
     private array $blockedIPs;
+    private ?\Argos\Client\ArgosClient $injectedClient;
 
-    public function __construct(array $config = [])
+    public function __construct(array $config = [], ?\Argos\Client\ArgosClient $client = null)
     {
+        $this->injectedClient = $client;
         $this->config = array_merge([
             'mode' => 'sync',
             'exclude_paths' => ['/wp-admin/admin-ajax.php', '/favicon.ico', '/robots.txt', '/wp-json/*'],
@@ -130,8 +132,7 @@ class ArgosMiddleware
         $headers = [];
         foreach ($_SERVER as $key => $value) {
             if (strpos($key, 'HTTP_') === 0) {
-                $header = substr($key, 5);
-                $header = str_replace('_', '-', $header);
+                $header = strtolower(str_replace('_', '-', substr($key, 5)));
                 $headers[$header] = $value;
             }
         }
@@ -211,8 +212,8 @@ class ArgosMiddleware
             'data' => [
                 'headers' => $this->config['include_headers'] ? ($request['headers'] ?? []) : [],
                 'query' => $this->getQueryData(),
-                'content_length' => (int) ($request['headers']['CONTENT-LENGTH'] ?? 0),
-                'is_ajax' => (defined('DOING_AJAX') && DOING_AJAX) || str_contains($request['headers']['ACCEPT'] ?? '', 'application/json'),
+                'content_length' => (int) ($request['headers']['content-length'] ?? 0),
+                'is_ajax' => (defined('DOING_AJAX') && DOING_AJAX) || str_contains($request['headers']['accept'] ?? '', 'application/json'),
             ],
         ];
 
@@ -314,6 +315,10 @@ class ArgosMiddleware
 
     private function getArgosClient(): ?\Argos\Client\ArgosClient
     {
+        if ($this->injectedClient !== null) {
+            return $this->injectedClient;
+        }
+
         static $client = null;
 
         if ($client !== null) {
@@ -322,7 +327,7 @@ class ArgosMiddleware
 
         $apiKey = defined('ARGOS_API_KEY') ? ARGOS_API_KEY : get_option('argos_api_key', '');
         $environmentId = defined('ARGOS_ENVIRONMENT_ID') ? ARGOS_ENVIRONMENT_ID : get_option('argos_environment_id', '');
-        $baseUrl = defined('ARGOS_BASE_URL') ? ARGOS_BASE_URL : get_option('argos_base_url', 'https://argos-api.tachynoix.net');
+        $baseUrl = defined('ARGOS_BASE_URL') ? ARGOS_BASE_URL : get_option('argos_base_url', 'https://api.argossecops.com');
 
         if (empty($apiKey)) {
             return null;
@@ -331,7 +336,8 @@ class ArgosMiddleware
         $config = new \Argos\Client\ArgosConfig(
             apiKey: $apiKey,
             environmentId: $environmentId ?: null,
-            baseUrl: $baseUrl
+            baseUrl: $baseUrl,
+            trustedProxies: $this->getTrustedProxies()
         );
 
         $client = new \Argos\Client\ArgosClient($config);
