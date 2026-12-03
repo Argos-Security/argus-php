@@ -1,6 +1,6 @@
 {
     "name": "argos-sdk/argos-php",
-    "description": "argos Security SDK for PHP",
+    "description": "Argos Security SDK for PHP",
     "type": "library",
     "version": "1.2.0",
     "license": "MIT",
@@ -44,5 +44,17 @@
     "scripts": {
         "test": "phpunit",
         "lint": "find src tests -name '*.php' -print0 | xargs -0 -n1 php -l"
+    },
+    "homepage": "https://www.argossecops.com/docs",
+    "authors": [
+        {
+            "name": "Mohamed Salahy",
+            "email": "salahi@argossecops.com",
+            "role": "Developer"
+        }
+    ],
+    "support": {
+        "docs": "https://www.argossecops.com/docs",
+        "email": "support@argossecops.com"
     }
 }

@@ -1,9 +1,9 @@
 name: Release
 
 # Tag pushes only. There is deliberately no pull_request trigger, so a PR can
-# never run this workflow. The package is private and is NOT published to
-# Packagist or any other registry; this workflow only creates the GitHub
-# Release for the tagged version.
+# never create a release. Packagist publishes from the Git tag through its
+# GitHub integration; this workflow verifies the tag and creates the GitHub
+# Release with the matching changelog entry.
 on:
   push:
     tags: ['v*']

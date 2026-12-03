@@ -5,15 +5,18 @@ sends HTTP request events to the Argos gateway, returns the ML verdict, and can
 block traffic from a TTL blocklist cache. First-class middleware is provided for
 **Laravel**, **WordPress** and **plain PHP**.
 
-> **Private package.** This repository is not published to Packagist or any
-> other registry. Install it from this checkout or your private registry.
+> Published on Packagist as **`argos-sdk/argos-php`**.
+> Documentation lives at [argossecops.com/docs](https://www.argossecops.com/docs).
 
-[![CI](../../actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml)
+[![Packagist](https://img.shields.io/packagist/v/argos-sdk/argos-php.svg)](https://packagist.org/packages/argos-sdk/argos-php)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 ## Install
 
 ```bash
+composer require argos-sdk/argos-php
+
+# Work on the SDK itself
 composer install          # installs dependencies (PHP >= 8.2 for dev, >= 8.0 runtime)
 composer test             # PHPUnit suite
 composer lint             # php -l over src/ and tests/
@@ -25,7 +28,7 @@ Dev dependencies are resolved against PHP **8.2** (`config.platform.php` in
 requirements, regenerate the lock with `composer update`; the platform pin keeps
 the resolution at 8.2 even if you run a newer local PHP.
 
-Add it to an application from a path repository:
+Or add a local checkout from a path repository:
 
 ```json
 {
@@ -213,9 +216,9 @@ See [docs/limits.md](docs/limits.md). Highlights:
 
 ## Release
 
-Private package; nothing is published. The release workflow runs only on `v*`
-tags (never on a pull request), checks that the tag matches `composer.json`,
-and creates a GitHub Release:
+Packagist publishes each Git tag through its GitHub integration. The release
+workflow runs only on `v*` tags (never on a pull request), checks that the tag
+matches `composer.json`, and creates the GitHub Release:
 
 ```bash
 git tag -a v1.2.0 -m "v1.2.0" && git push origin v1.2.0
