@@ -1,0 +1,54 @@
+name: Release
+
+# Tag pushes only. There is deliberately no pull_request trigger, so a PR can
+# never run this workflow. The package is private and is NOT published to
+# Packagist or any other registry; this workflow only creates the GitHub
+# Release for the tagged version.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Verify tag + create GitHub Release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: curl, json
+          tools: composer
+          coverage: none
+
+      - name: Tag must match composer.json version
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME#v}"
+          PKG="$(php -r 'echo json_decode(file_get_contents("composer.json"), true)["version"];')"
+          if [ "$TAG" != "$PKG" ]; then
+            echo "Tag v$TAG does not match composer.json $PKG" >&2
+            exit 1
+          fi
+
+      - run: composer validate --strict --no-check-version
+      - run: composer install --no-interaction --no-progress
+      - run: composer lint
+      - run: composer test
+
+      - name: Extract changelog entry
+        run: |
+          awk -v ver="${GITHUB_REF_NAME#v}" '
+            index($0, "## [" ver "]") == 1 {flag=1; next}
+            flag && substr($0, 1, 4) == "## [" {exit}
+            flag {print}
+          ' CHANGELOG.md > release-notes.md
+          test -s release-notes.md
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file release-notes.md

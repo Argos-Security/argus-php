@@ -2,38 +2,82 @@ name: CI
 
 on:
   push:
-    branches: [ main  ]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
+  test:
+    name: PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.2', '8.3', '8.4']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: curl, json
+          tools: composer
+          coverage: none
+      - name: Validate composer.json
+        run: composer validate --strict --no-check-version
+      - name: Install dependencies
+        run: composer install --no-interaction --no-progress
+      - name: Lint (php -l)
+        run: composer lint
+      - name: Test suite
+        run: composer test
+
   integration:
     name: Integration · Plain PHP
     runs-on: ubuntu-latest
+    needs: test
     env:
-      ARGOS_API_KEY: ${{ secrets.ARGOS_TEST_API_KEY }}
+      ARGOS_BASE_URL: http://127.0.0.1:19000
+      ARGOS_API_KEY: argos_env_ci_dummy
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
+          extensions: curl, json
           tools: composer
-      - name: Composer install
+          coverage: none
+      - name: Install SDK dependencies
+        run: composer install --no-interaction --no-progress
+      - name: Install plain-PHP test app
         working-directory: test-apps/plain
-        run: composer install --no-progress --no-interaction
-      - name: Boot + smoke + block
+        run: composer install --no-interaction --no-progress
+      - name: Boot mock gateway + app, smoke, block
         working-directory: test-apps/plain
         run: |
-          PORT=18401 php -S 0.0.0.0:18401 router.php > /tmp/app.log 2>&1 &
-          PID=$!
-          for _ in $(seq 1 30); do
-            ss -ltn 2>/dev/null | grep -q ":18401" && break
-            sleep 0.5
+          set -euo pipefail
+          php -S 127.0.0.1:19000 "$GITHUB_WORKSPACE/scripts/mock_gateway.php" > /tmp/mock.log 2>&1 &
+          MOCK_PID=$!
+          php -S 127.0.0.1:18401 router.php > /tmp/app.log 2>&1 &
+          APP_PID=$!
+          cleanup() {
+            kill "$APP_PID" "$MOCK_PID" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+
+          for _ in $(seq 1 60); do
+            (echo > /dev/tcp/127.0.0.1/18401) 2>/dev/null && break
+            sleep 0.25
           done
-          sleep 4
-          bash $GITHUB_WORKSPACE/test-apps/_scripts/smoke.sh 18401 "php/plain"
-          if [[ -n "${ARGOS_API_KEY:-}" ]]; then
-            bash $GITHUB_WORKSPACE/test-apps/_scripts/block-fresh.sh 18401 "php/plain"
-          fi
-          kill $PID 2>/dev/null || true
+          sleep 0.5
+
+          bash "$GITHUB_WORKSPACE/test-apps/_scripts/smoke.sh" 18401 "php/plain"
+          bash "$GITHUB_WORKSPACE/test-apps/_scripts/block-fresh.sh" 18401 "php/plain"
+          echo "--- app log ---"
           tail -20 /tmp/app.log
