@@ -223,4 +223,4 @@ git tag -a v1.2.0 -m "v1.2.0" && git push origin v1.2.0
 
 ## License
 
-MIT — see [LICENSE](LICENSE). Copyright © 2026 Argos Security.
+MIT. See [LICENSE](LICENSE). Copyright (C) 2026 Argos-Security <@argossecops.com>.
