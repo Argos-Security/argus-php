@@ -53,6 +53,14 @@ php examples/quickstart.php     # with scripts/mock_gateway.php running
 | 24 | Legacy façade maps config and delegates | `Client/ArgosClient.php` | `Client/ClientTest.php` (7) |
 | 25 | Version/release metadata | `composer.json` | `composer validate`, release workflow tag check |
 
+## Toolchain
+
+`composer.json` pins `config.platform.php` to **8.2** (the lowest CI runtime),
+so `composer.lock` is generated for that version and installs unchanged on PHP
+8.2–8.4. Do not regenerate the lock with the platform override removed; a lock
+built on a newer PHP can pull dev packages (for example `symfony/*` 8.x) that
+refuse to install on 8.2/8.3.
+
 ## Integration
 
 `test-apps/plain` runs against `scripts/mock_gateway.php` (strict v2 parser,

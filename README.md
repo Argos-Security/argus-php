@@ -19,6 +19,12 @@ composer test             # PHPUnit suite
 composer lint             # php -l over src/ and tests/
 ```
 
+Dev dependencies are resolved against PHP **8.2** (`config.platform.php` in
+`composer.json`), the lowest version in the CI matrix, so the committed
+`composer.lock` is installable unchanged on PHP 8.2, 8.3 and 8.4. After editing
+requirements, regenerate the lock with `composer update`; the platform pin keeps
+the resolution at 8.2 even if you run a newer local PHP.
+
 Add it to an application from a path repository:
 
 ```json
