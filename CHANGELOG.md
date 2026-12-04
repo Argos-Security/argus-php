@@ -1,7 +1,14 @@
 # Changelog
 
-All notable changes to `argos-sdk/argos-php` are documented here.
+All notable changes to `argossecops/argos-sdk` are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
+
+## [1.2.1] - 2026-12-04
+
+### Changed
+
+- Packagist package name is `argossecops/argos-sdk`. The previous
+  `argossecops/argos-php` name was never submitted.
 
 ## [1.2.0] - 2026-12-03
 

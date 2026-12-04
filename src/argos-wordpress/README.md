@@ -15,13 +15,13 @@ A WordPress plugin that integrates with the Argos Security SDK for real-time thr
 If your WordPress project uses Composer:
 
 ```bash
-composer require argos-sdk/argos-php
+composer require argossecops/argos-sdk
 ```
 
 Then include the plugin file in your theme or mu-plugins:
 
 ```php
-require_once WP_CONTENT_DIR . '/vendor/argos-sdk/argos-php/src/argos-wordpress/argos-security.php';
+require_once WP_CONTENT_DIR . '/vendor/argossecops/argos-sdk/src/argos-wordpress/argos-security.php';
 ```
 
 ### Method 2: Standalone Plugin

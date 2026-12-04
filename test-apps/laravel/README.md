@@ -29,7 +29,7 @@ protected $middleware = [
 ```bash
 composer create-project laravel/laravel my-app
 cd my-app
-composer require argos-sdk/argos-php
+composer require argossecops/argos-sdk
 # add the middleware to Kernel.php above
 php artisan serve
 ```

@@ -23,6 +23,6 @@ is inspected. To verify against a real WordPress install:
 
 ```bash
 docker run -d -p 18402:80 --name wp-argos wordpress
-docker exec wp-argos bash -c "cd /var/www/html && composer require argos-sdk/argos-php"
+docker exec wp-argos bash -c "cd /var/www/html && composer require argossecops/argos-sdk"
 docker exec wp-argos cp /path/to/this/argos.php /var/www/html/wp-content/mu-plugins/
 ```

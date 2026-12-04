@@ -2,7 +2,7 @@
   "name": "argos-test/plain-php",
   "type": "project",
   "require": {
-    "argos-sdk/argos-php": "*"
+    "argossecops/argos-sdk": "*"
   },
   "repositories": [
     { "type": "path", "url": "../..", "options": { "symlink": true } }

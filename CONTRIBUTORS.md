@@ -1,4 +1,4 @@
-# Contributing to argos-php
+# Contributing to argos-sdk
 
 Thank you for your interest in contributing to the argos PHP SDK! This document outlines our philosophy, coding standards, and how we work together to build the most resilient security SDK for the PHP ecosystem.
 

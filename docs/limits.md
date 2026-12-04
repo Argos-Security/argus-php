@@ -64,7 +64,7 @@ Honest boundaries. Each item is a deliberate trade-off or a known gap.
 ## Packaging
 
 - Private package: not published to Packagist. `composer require
-  argos-sdk/argos-php` from the public registry is not supported.
+  argossecops/argos-sdk` from the public registry is not supported.
 - Dev dependencies pull in Laravel and its advisory surface; only runtime
   `require` is `ext-json` + `ext-curl`.
 - No static analyser is configured; `php -l` catches syntax only.
