@@ -5,16 +5,16 @@ sends HTTP request events to the Argos gateway, returns the ML verdict, and can
 block traffic from a TTL blocklist cache. First-class middleware is provided for
 **Laravel**, **WordPress** and **plain PHP**.
 
-> Published on Packagist as **`argos-sdk/argos-php`**.
+> Published on Packagist as **`argossecops/argos-php`**.
 > Documentation lives at [argossecops.com/docs](https://www.argossecops.com/docs).
 
-[![Packagist](https://img.shields.io/packagist/v/argos-sdk/argos-php.svg)](https://packagist.org/packages/argos-sdk/argos-php)
+[![Packagist](https://img.shields.io/packagist/v/argossecops/argos-php.svg)](https://packagist.org/packages/argossecops/argos-php)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 ## Install
 
 ```bash
-composer require argos-sdk/argos-php
+composer require argossecops/argos-php
 
 # Work on the SDK itself
 composer install          # installs dependencies (PHP >= 8.2 for dev, >= 8.0 runtime)
@@ -33,7 +33,7 @@ Or add a local checkout from a path repository:
 ```json
 {
   "repositories": [{ "type": "path", "url": "../argus-php", "options": { "symlink": true } }],
-  "require": { "argos-sdk/argos-php": "*" }
+  "require": { "argossecops/argos-php": "*" }
 }
 ```
 
