@@ -8,6 +8,7 @@ block traffic from a TTL blocklist cache. First-class middleware is provided for
 > Published on Packagist as **`argossecops/argos-sdk`**.
 > Documentation lives at [argossecops.com/docs](https://www.argossecops.com/docs).
 
+[![CI](https://github.com/Argos-Security/argus-php/actions/workflows/ci.yml/badge.svg)](https://github.com/Argos-Security/argus-php/actions/workflows/ci.yml)
 [![Packagist](https://img.shields.io/packagist/v/argossecops/argos-sdk.svg)](https://packagist.org/packages/argossecops/argos-sdk)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
