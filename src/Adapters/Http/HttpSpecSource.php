@@ -7,7 +7,7 @@ use Argos\Ports\Outbound\Transport;
 use Argos\Ports\Outbound\TransportRequest;
 
 /**
- * Default SpecSource — fetches OpenAPI from `GET /api/v1/spec` via the
+ * Default SpecSource - fetches OpenAPI from `GET /api/v1/spec` via the
  * shared transport.
  */
 class HttpSpecSource implements SpecSource

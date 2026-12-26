@@ -84,7 +84,7 @@ $middleware = new ArgosMiddleware(
     ['blocklist_check' => true, 'mode' => 'sync']
 );
 
-echo "Argos PHP SDK benchmarks — PHP " . PHP_VERSION . "\n\n";
+echo "Argos PHP SDK benchmarks - PHP " . PHP_VERSION . "\n\n";
 echo "| Benchmark | Iterations | µs/op | ops/sec |\n";
 echo "| --- | ---: | ---: | ---: |\n";
 

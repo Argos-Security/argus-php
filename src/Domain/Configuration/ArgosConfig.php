@@ -3,7 +3,7 @@
 namespace Argos\Domain\Configuration;
 
 /**
- * SDK configuration. Pure data — no I/O.
+ * SDK configuration. Pure data - no I/O.
  */
 class ArgosConfig
 {

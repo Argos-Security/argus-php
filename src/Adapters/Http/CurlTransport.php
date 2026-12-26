@@ -15,7 +15,7 @@ use Argos\Ports\Outbound\TransportRequest;
 use Argos\Ports\Outbound\TransportResponse;
 
 /**
- * Default outbound transport — wraps `curl_exec`, applies SDK headers,
+ * Default outbound transport - wraps `curl_exec`, applies SDK headers,
  * runs the retry loop, feeds success / failure into the breaker.
  */
 class CurlTransport implements Transport

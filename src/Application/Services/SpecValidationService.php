@@ -12,7 +12,7 @@ use Argos\Ports\Outbound\SystemClock;
 
 /**
  * Application service: cached OpenAPI document + delegation to the pure
- * OpenApiValidator. Fails open — any error logs + treats as "no spec".
+ * OpenApiValidator. Fails open - any error logs + treats as "no spec".
  */
 class SpecValidationService
 {

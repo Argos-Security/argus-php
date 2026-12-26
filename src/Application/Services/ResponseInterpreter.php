@@ -15,7 +15,7 @@ use Argos\Ports\Outbound\TransportResponse;
 class ResponseInterpreter
 {
     /**
-     * 403 on /ingest is the ML BLOCK verdict — surface its body so the
+     * 403 on /ingest is the ML BLOCK verdict - surface its body so the
      * caller can normalise it as an Event.
      */
     public static function interpretIngest(TransportResponse $res): array

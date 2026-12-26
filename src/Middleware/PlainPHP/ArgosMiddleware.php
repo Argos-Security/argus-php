@@ -77,10 +77,10 @@ class ArgosMiddleware
 
             $next();
         } catch (ArgosCircuitOpenError $e) {
-            // Circuit is open — let the request through.
+            // Circuit is open - let the request through.
             $next();
         } catch (ArgosError $e) {
-            // Any other SDK error (network, auth, etc.) — fail open. The host
+            // Any other SDK error (network, auth, etc.) - fail open. The host
             // app must never go down because Argos is unreachable.
             error_log('[Argos-SDK] ingest failed, allowing request: ' . $e->getMessage());
             $next();
@@ -93,7 +93,7 @@ class ArgosMiddleware
 
     private function getCurrentRequest(): array
     {
-        // For JSON bodies, $_POST is empty — fall back to raw php://input.
+        // For JSON bodies, $_POST is empty - fall back to raw php://input.
         $body = $_POST;
         if (empty($body)) {
             $raw = @file_get_contents('php://input');

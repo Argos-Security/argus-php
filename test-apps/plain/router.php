@@ -21,7 +21,7 @@ $middleware = new ArgosMiddleware($client, [
     'blocklist_check' => false,
 ]);
 
-// Tiny in-process state — persisted in a JSON file so the dev server can keep it
+// Tiny in-process state - persisted in a JSON file so the dev server can keep it
 $stateFile = sys_get_temp_dir() . '/argos-test-plainphp.json';
 $state = file_exists($stateFile)
     ? json_decode(file_get_contents($stateFile), true)

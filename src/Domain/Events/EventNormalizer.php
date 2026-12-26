@@ -130,7 +130,7 @@ class EventNormalizer
         if ($ip === null) {
             throw self::invalid(
                 'actor.ip',
-                'flat events need an IP — pass metadata.client_ip, payload.ip_address or actor.ip'
+                'flat events need an IP - pass metadata.client_ip, payload.ip_address or actor.ip'
             );
         }
 

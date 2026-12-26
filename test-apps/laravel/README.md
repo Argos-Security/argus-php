@@ -1,4 +1,4 @@
-# Laravel — wiring example
+# Laravel - wiring example
 
 Laravel needs a full `laravel/laravel` skeleton (`artisan`, `app/`, `config/`,
 `routes/`, etc.). The two files in this folder show exactly what you'd add
@@ -8,7 +8,7 @@ to an existing Laravel app:
 
 ```php
 protected $middleware = [
-    // Argos must run FIRST — before TrustHosts, etc.
+    // Argos must run FIRST - before TrustHosts, etc.
     \Argos\Middleware\Laravel\ArgosMiddleware::class,
     \App\Http\Middleware\TrustHosts::class,
     // ... your other middleware

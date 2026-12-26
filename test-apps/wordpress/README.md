@@ -1,4 +1,4 @@
-# WordPress — must-use plugin
+# WordPress - must-use plugin
 
 WordPress integration goes in a **must-use plugin** so the middleware runs
 on every request:

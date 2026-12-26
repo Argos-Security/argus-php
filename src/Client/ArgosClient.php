@@ -13,7 +13,7 @@ use Argos\Ports\Outbound\SpecSource;
 use Argos\Ports\Outbound\Transport;
 
 /**
- * Backwards-compat facade — delegates everything to `Argos\Composition\ArgosClient`.
+ * Backwards-compat facade - delegates everything to `Argos\Composition\ArgosClient`.
  *
  * The historical entry point used by Laravel/WordPress/plain PHP test apps
  * is `Argos\Client\ArgosClient`. Keeping this stable means downstream
