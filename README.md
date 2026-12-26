@@ -82,7 +82,7 @@ health: ok
 ### Middleware
 
 ```php
-// Laravel — register the class in a route group
+// Laravel: register the class in a route group
 Route::middleware([\Argos\Middleware\Laravel\ArgosMiddleware::class])
     ->group(fn () => Route::get('/secure-data', fn () => ['message' => 'Secure!']));
 
@@ -121,7 +121,7 @@ Argos SDKs:
 | `event.method` | `method` → `POST` |
 | `event.path` | `path` → `/` |
 | `event.timestamp` | `timestamp` → now |
-| `actor.ip` | `actor.ip` / `ip_address` / `ip` / `metadata.client_ip` — **required** |
+| `actor.ip` | `actor.ip` / `ip_address` / `ip` / `metadata.client_ip` (**required**) |
 | `actor.user_id` | `user_id` / `actor.user_id` / `metadata.externalID` → `anonymous` |
 | `actor.ua` | `user_agent` / `ua` / `actor.ua` → `""` |
 | `data.body` | `data.body` / `body`, otherwise JSON of unmapped flat fields |
